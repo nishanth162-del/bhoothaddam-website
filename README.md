@@ -15,6 +15,10 @@ behind the explainers.
   no Pinterest content, no other channels or stores.
 - Explainer index: the cofferdam, the UPI journey, the instant photo, the
   smartwatch heartbeat, the infrared beam — each written out step by step.
+- **Services page**: what Bhoothaddam sells right now — 3D explainer
+  videos made for brands, and sponsorships on the channel — with the
+  process, the terms, and contact at contact@bhoothaddam.in. No prices
+  are shown — pricing is discussed over email.
 - Four Finds shelves, honestly marked **“Opens after approval”**. No
   affiliate links are live yet.
 - A working Deal Checker: MRP vs offer price vs usual street price, with a

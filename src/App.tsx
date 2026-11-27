@@ -224,6 +224,7 @@ function Hero3D() {
 
 type Route =
   | 'home'
+  | 'services'
   | 'explainers'
   | 'finds'
   | 'deal-checker'
@@ -238,6 +239,7 @@ function routeFromHash(): Route {
   const h = window.location.hash.replace(/^#\/?/, '')
   const routes: Route[] = [
     'home',
+    'services',
     'explainers',
     'finds',
     'deal-checker',
@@ -253,6 +255,7 @@ function routeFromHash(): Route {
 
 const NAV: { route: Route; label: string }[] = [
   { route: 'home', label: 'Home' },
+  { route: 'services', label: 'Services' },
   { route: 'explainers', label: 'Explainers' },
   { route: 'finds', label: 'Finds' },
   { route: 'deal-checker', label: 'Deal Checker' },
@@ -366,6 +369,11 @@ const CATEGORIES = ['All', 'Engineering', 'Money', 'Everyday tech', 'Light']
 const IG_URL = 'https://www.instagram.com/bhoothaddam_3d'
 const YT_URL = 'https://www.youtube.com/@bhoothaddam-3d'
 const SHOP_URL = 'https://www.amazon.in/shop/bhoothaddam_3d'
+const CONTACT_EMAIL = 'contact@bhoothaddam.in'
+const MAILTO = 'mailto:contact@bhoothaddam.in?subject=Get%20a%20video%20made'
+const REEL_KITCHEN = 'https://www.instagram.com/reel/DgJsT49TC8u/'
+const REEL_WATER = 'https://www.instagram.com/reel/DgMNy-0TtFO/'
+const REEL_COFFERDAM = 'https://www.instagram.com/reel/DfHXq5GOEQO/'
 
 function ExplainerCard({ item, num }: { item: Explainer; num: number }) {
   return (
@@ -479,6 +487,88 @@ function DealChecker() {
         price you have actually seen. Nothing you type leaves your browser.
       </p>
     </div>
+  )
+}
+
+/*
+ * Services for sale (Nov 2026). The numbers below are real, from the
+ * channel's own analytics — update them when a new reel breaks out.
+ * No prices are shown on the site — pricing is discussed over email.
+ */
+const CLIENT_FORMATS = [
+  {
+    title: 'Product explainer · 30–60s',
+    body: 'How one product works from the inside — mixer grinder, water purifier, pressure cooker, fan, lock. Vertical, made for Reels and Shorts.',
+  },
+  {
+    title: 'Full explainer · 60–90s',
+    body: 'Product or process, in full — vertical and horizontal versions for your website or YouTube.',
+  },
+  {
+    title: 'How-it-works / process video',
+    body: 'Your factory, system or supply chain as the explainer — dairy plant, kitchen chain, solar plant.',
+  },
+]
+
+const PROCESS_STEPS = [
+  {
+    title: 'Brief',
+    body: 'You send the product, the verified facts, what must be shown, the deadline, and where the video will post.',
+  },
+  {
+    title: 'Script approval',
+    body: 'You approve the script before any build starts. No build on an unapproved script.',
+  },
+  {
+    title: 'Build',
+    body: 'We build it in the same Blender / Three.js pipeline as the channel — cutaway, moving parts, labels.',
+  },
+  {
+    title: 'Review — max 2 rounds',
+    body: 'Two revision rounds are included. More rounds cost extra; we say so upfront.',
+  },
+  {
+    title: 'Delivery + final payment',
+    body: 'Final video file, thumbnail frame, and the remaining 50% on delivery.',
+  },
+]
+
+const SPONSORSHIP_FORMATS = [
+  {
+    title: 'Full product explainer',
+    body: 'A whole reel explaining how your product works from the inside — cutaway, moving parts, labels.',
+  },
+  {
+    title: 'Natural integration',
+    body: 'Your product inside a normal explainer, doing the job it really does. No sales line stops the story.',
+  },
+  {
+    title: 'How your system works',
+    body: 'Your factory, process or supply chain as the explainer — because the system itself is interesting.',
+  },
+  {
+    title: 'Tool of the trade',
+    body: 'Your product as the instrument the explanation needs — a telescope in a space video, a book behind a temple story.',
+  },
+  {
+    title: 'End-card + link only',
+    body: 'The video stays untouched. One line at the end, plus the link — for products with no visual role in the story.',
+  },
+  {
+    title: 'Series sponsorship',
+    body: 'A “brought to you by” bumper on a whole series. Nothing in the story itself changes.',
+  },
+]
+
+/*
+ * No prices are shown on the site — pricing is discussed over email.
+ * Shown on the home Services cards and the Services page.
+ */
+function ContactForPricing() {
+  return (
+    <p className="fx-price">
+      <a href={MAILTO}>Contact us to discuss your project</a>
+    </p>
   )
 }
 
@@ -674,9 +764,17 @@ function PolicyPages({ route }: { route: Route }) {
     <div className="fx-prose">
       <h2>Contact</h2>
       <p>
-        The fastest way to reach Bhoothaddam is through the channels
-        themselves — send a message on Instagram or Facebook, or leave a
-        comment on YouTube. Messages are read by the creator.
+        For brand work, video orders and sponsorships, email is fastest:{' '}
+        <a href={MAILTO}>{CONTACT_EMAIL}</a>
+      </p>
+      <p>
+        Tell us your product and what it should explain — we reply from{' '}
+        {CONTACT_EMAIL}.
+      </p>
+      <p>
+        You can also reach Bhoothaddam through the channels themselves —
+        send a message on Instagram or Facebook, or leave a comment on
+        YouTube. Messages are read by the creator.
       </p>
       <p>
         <a href={IG_URL} target="_blank" rel="noreferrer">
@@ -692,9 +790,8 @@ function PolicyPages({ route }: { route: Route }) {
         </a>
       </p>
       <p className="fx-small">
-        We do not publish an email address for this site. For privacy
-        requests, use any of the channels above and mention that it is a
-        privacy request.
+        For privacy requests, email {CONTACT_EMAIL} and mention that it is a
+        privacy request, or use any of the channels above.
       </p>
     </div>
   )
@@ -792,32 +889,36 @@ export default function App({
         <section className="fx-hero">
           <Hero3D />
           <div className="fx-hero-copy">
-            <p className="fx-eyebrow">Bhoothaddam · 3D visual science</p>
+            <p className="fx-eyebrow">
+              Bhoothaddam · Telugu 3D visual explainers
+            </p>
             <h1 className="fx-h1">
               How things work, <span className="fx-grad">in 3D.</span>
             </h1>
             <p className="fx-sub">
-              One everyday question. One 3D journey. Zero fluff.
+              One everyday question. One 3D journey. Zero fluff — and we
+              make them for brands too.
             </p>
             <div className="fx-cta-row">
               <a
                 className="fx-btn fx-btn-primary"
+                href={MAILTO}
+                onClick={() => sfxPop()}
+              >
+                Get a video made
+              </a>
+              <a
+                className="fx-btn fx-btn-ghost"
                 href={IG_URL}
                 target="_blank"
                 rel="noreferrer"
               >
                 Watch on Instagram
               </a>
-              <button
-                className="fx-btn fx-btn-ghost"
-                onClick={() => go('finds')}
-              >
-                Shop the finds
-              </button>
             </div>
             <p className="fx-stats">
-              <b>4,422</b> on Instagram · <b>2.6k</b> on Facebook ·{' '}
-              <b>{EXPLAINERS.length}</b> explainers
+              <b>23,308</b> followers on Instagram · <b>2.49M</b> views on
+              our biggest reel · <b>nearing 500</b> subscribers on YouTube
             </p>
           </div>
         </section>
@@ -826,6 +927,68 @@ export default function App({
       <main className="fx-wrap">
         {route === 'home' && (
           <>
+            <section className="fx-section">
+              <div className="fx-section-head">
+                <h2 className="fx-h2">Services</h2>
+                <p className="fx-section-note">
+                  What Bhoothaddam sells right now.
+                </p>
+              </div>
+              <div className="fx-grid">
+                <article className="fx-card">
+                  <div className="fx-card-top">
+                    <span className="fx-num">01</span>
+                    <span className="fx-chip">For brands</span>
+                  </div>
+                  <h3>3D explainer videos, made for your brand</h3>
+                  <p>
+                    Your product shown working from the inside — 30–60s
+                    product explainers, 60–90s full explainers, and
+                    how-it-works videos of your process. The video is
+                    yours to post anywhere.
+                  </p>
+                  <ContactForPricing />
+                  <a
+                    className="fx-card-link"
+                    href="#/services"
+                    onClick={() => sfxPop()}
+                  >
+                    How it works →
+                  </a>
+                </article>
+                <article className="fx-card">
+                  <div className="fx-card-top">
+                    <span className="fx-num">02</span>
+                    <span className="fx-chip">On the channel</span>
+                  </div>
+                  <h3>Sponsorships on Bhoothaddam</h3>
+                  <p>
+                    Your product inside a real explanation — full product
+                    explainers, natural integrations, factory stories and
+                    series sponsorships. We only take promotions that fit
+                    inside a real explanation.
+                  </p>
+                  <ContactForPricing />
+                  <a
+                    className="fx-card-link"
+                    href="#/services"
+                    onClick={() => sfxPop()}
+                  >
+                    See the six formats →
+                  </a>
+                </article>
+              </div>
+              <div className="fx-cta-row">
+                <a
+                  className="fx-btn fx-btn-primary"
+                  href={MAILTO}
+                  onClick={() => sfxPop()}
+                >
+                  Get a video made →
+                </a>
+              </div>
+            </section>
+
             <section className="fx-section">
               <div className="fx-section-head">
                 <h2 className="fx-h2">Latest drops</h2>
@@ -885,7 +1048,9 @@ export default function App({
                   rel="noreferrer"
                 >
                   <b>Instagram</b>
-                  <span>@bhoothaddam_3d · 4,422 followers · reels first</span>
+                  <span>
+                    @bhoothaddam_3d · 23,308 followers · reels first
+                  </span>
                 </a>
                 <a
                   className="fx-tile"
@@ -894,7 +1059,10 @@ export default function App({
                   rel="noreferrer"
                 >
                   <b>YouTube</b>
-                  <span>@bhoothaddam-3d · the full videos</span>
+                  <span>
+                    @bhoothaddam-3d · nearing 500 subscribers · the full
+                    videos
+                  </span>
                 </a>
                 <a
                   className="fx-tile"
@@ -943,6 +1111,179 @@ export default function App({
               </p>
             )}
           </section>
+        )}
+
+        {route === 'services' && (
+          <>
+            <section className="fx-section">
+              <div className="fx-section-head">
+                <h2 className="fx-h2">Services</h2>
+                <p className="fx-section-note">
+                  What Bhoothaddam sells right now.
+                </p>
+              </div>
+              <p className="fx-lede">
+                Bhoothaddam is a Telugu 3D channel that explains how things
+                work — one everyday question, one 3D journey. 23,308
+                followers on Instagram, 2.49M views on the Tirumala kitchen
+                reel, 121k on the water follow-up, and nearing 500
+                subscribers on YouTube. Brands can buy the same skill two
+                ways:
+              </p>
+
+              <h3 className="fx-h3">
+                1 · 3D explainer videos, made for your brand
+              </h3>
+              <p className="fx-lede">
+                A 3D explainer of your product or process, made to
+                Bhoothaddam quality — cutaway, moving parts, labels, a
+                mechanism shown from the inside. The video lives on your
+                channel, not ours, and you can post it anywhere: Instagram,
+                YouTube, your website, your ads.
+              </p>
+              <div className="fx-grid">
+                {CLIENT_FORMATS.map((f, i) => (
+                  <article key={f.title} className="fx-card">
+                    <div className="fx-card-top">
+                      <span className="fx-num">
+                        {String(i + 1).padStart(2, '0')}
+                      </span>
+                    </div>
+                    <h3>{f.title}</h3>
+                    <p>{f.body}</p>
+                  </article>
+                ))}
+              </div>
+
+              <h3 className="fx-h3">What you get</h3>
+              <ul className="fx-list">
+                <li>
+                  <b>Final video file</b> — 1080×1920, plus 1920×1080 on
+                  request.
+                </li>
+                <li>
+                  <b>Thumbnail frame</b> for the post.
+                </li>
+                <li>
+                  <b>2 revision rounds</b> included.
+                </li>
+              </ul>
+
+              <h3 className="fx-h3">How it works</h3>
+              <div className="fx-rules">
+                {PROCESS_STEPS.map((s, i) => (
+                  <div key={s.title} className="fx-rule">
+                    <b>{String(i + 1).padStart(2, '0')}</b>
+                    <div>
+                      <h3>{s.title}</h3>
+                      <p>{s.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="fx-lede">
+                50% advance before the build starts, 50% on delivery. No
+                work without the advance. Per video — no retainers, no
+                high-volume briefs.
+              </p>
+              <ContactForPricing />
+
+              <h3 className="fx-h3">
+                2 · Sponsorships on the Bhoothaddam channel
+              </h3>
+              <p className="fx-lede">
+                Bhoothaddam is not an influencer page. Nobody comes here
+                for a person recommending things — they come for a 3D
+                explanation of how something works. So a promotion only
+                exists if it can live inside that explanation without
+                breaking it. One rule governs all six formats: the product
+                must belong in the explanation.
+              </p>
+              <p className="fx-lede">
+                Product integration in a video can be done, and so can
+                promotion integration — if you want your product or your
+                offer woven into the story, say so when you write in and
+                we&apos;ll build it in, as long as it belongs in the
+                explanation.
+              </p>
+              <div className="fx-rules">
+                {SPONSORSHIP_FORMATS.map((f, i) => (
+                  <div key={f.title} className="fx-rule">
+                    <b>{String(i + 1).padStart(2, '0')}</b>
+                    <div>
+                      <h3>{f.title}</h3>
+                      <p>{f.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="fx-lede">
+                We refuse shoutouts, discount-code pushes, unboxings and
+                paid reviews — and any product that doesn&apos;t belong in
+                the explanation. A brand briefs the facts; the explanation
+                stays ours. Paid formats carry a paid-partnership label.
+              </p>
+              <ContactForPricing />
+
+              <h3 className="fx-h3">Who it&apos;s for</h3>
+              <p className="fx-lede">
+                Kitchen and appliance brands, Telugu ed-tech and coaching
+                apps, science kits and telescopes, AP tourism and travel,
+                D2C brands with a mechanism worth showing, and other
+                creators who need 3D explainers.
+              </p>
+
+              <h3 className="fx-h3">Recent work</h3>
+              <div className="fx-grid">
+                <a
+                  className="fx-tile"
+                  href={REEL_KITCHEN}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <b>Tirumala kitchen reel</b>
+                  <span>2.49M views · how 3 lakh free plates a day work</span>
+                </a>
+                <a
+                  className="fx-tile"
+                  href={REEL_WATER}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <b>Tirumala water reel</b>
+                  <span>
+                    121k views · where the hill&apos;s water comes from
+                  </span>
+                </a>
+                <a
+                  className="fx-tile"
+                  href={REEL_COFFERDAM}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <b>Cofferdam</b>
+                  <span>How a river is held back — the quality bar</span>
+                </a>
+              </div>
+            </section>
+
+            <div className="fx-band">
+              <div>
+                <h2>Get a video made</h2>
+                <p>
+                  Tell us your product and what it should explain — we
+                  reply from {CONTACT_EMAIL}.
+                </p>
+              </div>
+              <a
+                className="fx-btn"
+                href={MAILTO}
+                onClick={() => sfxPop()}
+              >
+                Email {CONTACT_EMAIL} →
+              </a>
+            </div>
+          </>
         )}
 
         {route === 'finds' && (
@@ -1016,11 +1357,17 @@ export default function App({
               step by step, in 3D.
             </p>
             <p>
-              Instagram @bhoothaddam_3d (4,422 followers), Facebook as the
-              public profile Bhoothaddam D (2.6k followers), YouTube
-              @bhoothaddam-3d. This website holds the full written
-              breakdowns, and the finds behind the videos on our Amazon
-              storefront at amazon.in/shop/bhoothaddam_3d.
+              Instagram @bhoothaddam_3d (23,308 followers), Facebook as the
+              public profile Bhoothaddam D, YouTube @bhoothaddam-3d
+              (nearing 500 subscribers). This website holds the full
+              written breakdowns, and the finds behind the videos on our
+              Amazon storefront at amazon.in/shop/bhoothaddam_3d.
+            </p>
+            <p>
+              We also make 3D explainer videos for brands — your product
+              shown working from the inside — and take sponsorships that
+              fit inside a real explanation. See the Services page, or
+              email {CONTACT_EMAIL}.
             </p>
           </div>
         )}
@@ -1034,6 +1381,9 @@ export default function App({
           <div className="fx-footer-links">
             <button className="fx-pill" onClick={() => go('about')}>
               About
+            </button>
+            <button className="fx-pill" onClick={() => go('services')}>
+              Services
             </button>
             <button className="fx-pill" onClick={() => go('disclosure')}>
               Affiliate Disclosure
@@ -1049,8 +1399,9 @@ export default function App({
             </button>
           </div>
           <p>
-            Bhoothaddam · bhoothaddam.in · 3D stories that explain how things
-            work. Shop the finds at amazon.in/shop/bhoothaddam_3d.
+            Bhoothaddam · bhoothaddam.in · 3D stories that explain how
+            things work. Shop the finds at amazon.in/shop/bhoothaddam_3d.
+            Brands: {CONTACT_EMAIL}.
           </p>
         </footer>
       </main>
