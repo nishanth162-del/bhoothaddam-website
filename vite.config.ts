@@ -1,8 +1,6 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
-
-// GitHub Pages project site: https://nishanth162-del.github.io/bhoothaddam-website/
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 export default defineConfig({
-  base: '/bhoothaddam-website/',
   plugins: [react()],
-})
+  build: { chunkSizeWarningLimit: 700 },
+});

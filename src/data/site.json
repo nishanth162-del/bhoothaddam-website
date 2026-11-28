@@ -1,0 +1,30 @@
+{
+  "domain": "https://bhoothaddam.in",
+  "email": "contact@bhoothaddam.in",
+  "instagram": "https://www.instagram.com/bhoothaddam_3d",
+  "youtube": "https://www.youtube.com/@bhoothaddam-3d",
+  "youtubeSubscribe": "https://www.youtube.com/@bhoothaddam-3d?sub_confirmation=1",
+  "formEndpoint": "https://formspree.io/f/YOUR_FORM_ID",
+  "stats": {
+    "asOf": "2026-11-28",
+    "instagramFollowers": 25761,
+    "youtubeSubscribers": 938,
+    "topReelViews": 2702660
+  },
+  "sponsorFormats": [
+    { "id": "f1", "title": { "te": "పూర్తి ప్రొడక్ట్ ఎక్స్‌ప్లైనర్", "en": "Full product explainer" }, "desc": { "te": "మీ ప్రొడక్ట్ ఎలా పనిచేస్తుందో వివరించడమే మొత్తం వీడియో.", "en": "The whole video explains how your product works." } },
+    { "id": "f2", "title": { "te": "సహజమైన ఇంటిగ్రేషన్", "en": "Natural integration" }, "desc": { "te": "మామూలు వీడియో కథలో ప్రొడక్ట్ సహజంగా ఇమిడిపోతుంది.", "en": "Your product appears naturally inside a normal video." } },
+    { "id": "f3", "title": { "te": "బ్రాండ్ వ్యవస్థ ఎలా పనిచేస్తుంది", "en": "How the brand's system works" }, "desc": { "te": "మీ బ్రాండ్ వెనుక ఉన్న వ్యవస్థను భూతద్దం కింద చూపిస్తాం.", "en": "We put the system behind your brand under the lens." } },
+    { "id": "f4", "title": { "te": "పనిముట్టుగా ప్రొడక్ట్", "en": "Tool of the trade" }, "desc": { "te": "మేము వీడియోలు తయారు చేయడానికి నిజంగా వాడే టూల్‌గా చూపిస్తాం.", "en": "Your product shown as a tool we genuinely use." } },
+    { "id": "f5", "title": { "te": "ఎండ్-కార్డ్ + లింక్ మాత్రమే", "en": "End-card + link only" }, "desc": { "te": "వీడియో చివర కార్డు, లింక్ — అంతే.", "en": "An end card and a link, nothing more." } },
+    { "id": "f6", "title": { "te": "సిరీస్ స్పాన్సర్‌షిప్", "en": "Series sponsorship" }, "desc": { "te": "సిరీస్‌కు బంపర్ మాత్రమే; కథలో ఏమీ ఉండదు.", "en": "A bumper on the series and nothing inside the story." } }
+  ],
+  "refusals": [
+    { "id": "r1", "title": { "te": "షౌటౌట్‌లు", "en": "Shoutouts" } },
+    { "id": "r2", "title": { "te": "డిస్కౌంట్ కోడ్ ప్రచారాలు", "en": "Discount-code pushes" } },
+    { "id": "r3", "title": { "te": "అన్‌బాక్సింగ్‌లు", "en": "Unboxings" } },
+    { "id": "r4", "title": { "te": "డబ్బులిచ్చిన రివ్యూలు", "en": "Paid reviews" } },
+    { "id": "r5", "title": { "te": "బ్రాండ్ చెప్పిన స్క్రిప్ట్", "en": "Brand-dictated scripts" } },
+    { "id": "r6", "title": { "te": "వివరణకు సంబంధం లేని ప్రొడక్ట్", "en": "A product that doesn't belong in the explanation" } }
+  ]
+}
