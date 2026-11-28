@@ -30,8 +30,12 @@ function Stats() {
   );
 }
 function Section({ title, sub, children, id }: { title: string; sub?: string; children: ReactNode; id?: string }) {
+  // NOTE: the clip-path lives on the inner .wrap, NOT on the <section> itself.
+  // IntersectionObserver reports ratio 0 for anything inside a circle(0%) clip,
+  // so observing the clipped element itself never fires — the section must stay
+  // unclipped and only its inner content animates. Do not move .reveal back out.
   return (
-    <section id={id} className="reveal"><div className="wrap">
+    <section id={id}><div className="wrap reveal">
       <h2>{title}</h2>{sub && <p className="muted lead">{sub}</p>}{children}
     </div></section>
   );

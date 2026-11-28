@@ -96,8 +96,11 @@ function Shell() {
     return () => { document.removeEventListener('click', click); removeEventListener('pointermove', mv); };
   }, []);
   useEffect(() => {
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.1 });
-    const id = setTimeout(() => document.querySelectorAll('.reveal:not(.in)').forEach((n) => io.observe(n)), 30);
+    // Observe the <section> (unclipped) and reveal its inner .reveal content.
+    // Never observe the .reveal element itself: its circle(0%) clip-path makes
+    // IntersectionObserver report ratio 0 forever, so sections never appear.
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { (e.target as HTMLElement).querySelector('.reveal')?.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.1 });
+    const id = setTimeout(() => document.querySelectorAll('main section').forEach((n) => { if (n.querySelector('.reveal:not(.in)')) io.observe(n); }), 30);
     return () => { clearTimeout(id); io.disconnect(); };
   }, [path, lang]);
 
