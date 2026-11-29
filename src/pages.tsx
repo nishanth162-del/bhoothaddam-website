@@ -36,6 +36,7 @@ function Stats() {
       <div><b>{fmt(s.instagramFollowers)}</b><span>{t('Instagram ఫాలోవర్లు', 'Instagram followers')}</span></div>
       <div><b>{fmt(s.facebookFollowers)}</b><span>{t('Facebook ఫాలోవర్లు', 'Facebook followers')}</span></div>
       <div><b>{fmt(s.youtubeSubscribers)}</b><span>{t('YouTube సబ్‌స్క్రైబర్లు', 'YouTube subscribers')}</span></div>
+      <div><b>{fmt(s.totalViews)}+</b><span>{t('మొత్తం వ్యూస్', 'Total views')}</span></div>
       <p className="asof">{t('అప్‌డేట్:', 'Updated:')} {d}</p>
     </div>
   );
@@ -66,7 +67,7 @@ export function VideoCard({ v }: { v: Video }) {
         {v.status === 'coming' && <span className="badge soon">{t('త్వరలో', 'Soon')}</span>}
       </div>
       <div className="card-b">
-        <small>{l(catLabel(v.category))}{v.igViews ? ` · ${fmt(v.igViews)} ${t('వ్యూస్', 'views')}` : ''}</small>
+        <small>{l(catLabel(v.category))}</small>
         <h3>{l(v.title)}</h3>
       </div>
     </Link>
@@ -234,7 +235,6 @@ export function VideoPage({ slug }: { slug: string }) {
           <h1 className="h1s">{l(v.title)}</h1>
           <p className="muted alt">{v.title[other]}</p>
           <p>{l(v.summary)}</p><p className="muted">{v.summary[other]}</p>
-          {v.igViews && <p className="muted">{t('Instagram వ్యూస్', 'Instagram views')}: <b>{v.igViews.toLocaleString('en-IN')}</b></p>}
           {v.note && <p className="muted small">{l(v.note)}</p>}
           <Share v={v} />
         </div>

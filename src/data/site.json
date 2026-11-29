@@ -10,7 +10,8 @@
     "instagramFollowers": 25761,
     "youtubeSubscribers": 938,
     "topReelViews": 2702660,
-    "facebookFollowers": 9636
+    "facebookFollowers": 9636,
+    "totalViews": 4702361
   },
   "sponsorFormats": [
     {
@@ -128,14 +129,14 @@
   "facebookCanonical": "https://facebook.com/people/Bhoothaddam-D/61596127075573/",
   "highlights": [
     {
-      "value": "2,702,660",
+      "value": "4.7M+",
       "label": {
-        "te": "తిరుమల వంటశాల రీల్‌కు Instagram వ్యూస్",
-        "en": "Instagram views on the Tirumala kitchen reel"
+        "te": "ఇన్‌స్టాగ్రామ్ + YouTube మొత్తం వ్యూస్ — అక్టోబర్ 2026 నుంచి",
+        "en": "total views across Instagram & YouTube since October 2026"
       },
       "note": {
-        "te": "ఇదే మా బ్రేక్‌అవుట్ →",
-        "en": "the one that blew up →"
+        "te": "మొత్తం లెక్క →",
+        "en": "the running total →"
       }
     },
     {
@@ -148,8 +149,8 @@
     {
       "value": "48.7×",
       "label": {
-        "te": "YouTube షార్ట్ (74,924 వ్యూస్) — ఛానెల్ మీడియన్ కంటే ఎక్కువ",
-        "en": "YouTube Short (74,924 views) vs. the channel median"
+        "te": "YouTube షార్ట్ — ఛానెల్ మీడియన్ కంటే ఎక్కువ",
+        "en": "YouTube Short vs. the channel median"
       }
     }
   ]
