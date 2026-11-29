@@ -5,7 +5,7 @@
   "youtube": "https://www.youtube.com/@bhoothaddam-3d",
   "youtubeSubscribe": "https://www.youtube.com/@bhoothaddam-3d?sub_confirmation=1",
   "formEndpoint": "https://formspree.io/f/YOUR_FORM_ID",
-  "waitlistApi": "https://bhoothaddam-waitlist-api.onrender.com",
+  "waitlistApi": "https://api.bhoothaddam.in",
   "accountsOpen": true,
   "emailSignIn": false,
   "googleClientId": "701585205776-nvmhmlev5ed9o9nctocdnsmq1pgtb8r4.apps.googleusercontent.com",
