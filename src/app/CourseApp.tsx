@@ -24,10 +24,10 @@ function Honesty() {
 }
 
 function PriceLine({ p }: { p: Product }) {
-  const { t } = useLang(); const { foundingSeats, founding, oneOnOneMinutes } = site.pricing;
-  if (p.kind === 'course') return <p className="price"><b>{money(founding)}</b> <span className="muted">{t(`ఫౌండింగ్ ధర — మొదటి ${foundingSeats} మందికి · తర్వాత ${money(priceOf('course'))}`, `founding price — first ${foundingSeats} buyers · then ${money(priceOf('course'))}`)}</span></p>;
-  if (p.kind === 'session') return <p className="price"><b>{money(priceOf(p.pricingKey))}</b> <span className="muted">/ {oneOnOneMinutes} {t('నిమిషాలు', 'min')}</span></p>;
-  return <p className="price"><b>{money(priceOf(p.pricingKey))}</b> <span className="muted">{t('కోర్సు + ఒక 1-on-1', 'course + 1-on-1')}</span></p>;
+  const { t } = useLang(); const { foundingSeats, founding, courseNextSeats, courseActual, oneOnOneActual, oneOnOneMinutes, bundleActual, bundleSeats } = site.pricing;
+  if (p.kind === 'course') return <p className="price"><b>{money(founding)}</b> <s>{money(courseActual)}</s> <span className="muted">{t(`ఫౌండింగ్ ధర — మొదటి ${foundingSeats} మందికి · తర్వాత ${money(priceOf('course'))} (తర్వాతి ${courseNextSeats} మందికి) · ఆ తర్వాత ${money(courseActual)}`, `founding price — first ${foundingSeats} buyers · then ${money(priceOf('course'))} (next ${courseNextSeats}) · ${money(courseActual)} after`)}</span></p>;
+  if (p.kind === 'session') return <p className="price"><b>{money(priceOf(p.pricingKey))}</b> <s>{money(oneOnOneActual)}</s> <span className="tag">{t('50% తగ్గింపు', '50% off')}</span> <span className="muted">/ {oneOnOneMinutes} {t('నిమిషాలు', 'min')}</span></p>;
+  return <p className="price"><b>{money(priceOf(p.pricingKey))}</b> <s>{money(bundleActual)}</s> <span className="muted">{t(`కోర్సు + ఒక 1-on-1 · మొదటి ${bundleSeats} మందికి`, `course + 1-on-1 · first ${bundleSeats} people`)}</span></p>;
 }
 
 /* ---------- Courses listing ---------- */
@@ -79,7 +79,7 @@ function CourseDetail({ slug }: { slug: string }) {
         <aside className="buy">
           <PriceLine p={prod} />
           <StatusPanel state={state} product={prod} />
-          <p className="muted small">{t('బండిల్ (కోర్సు + ఒక 1-on-1):', 'Bundle (course + one 1-on-1):')} {money(site.pricing.bundle)} · <Link to="/checkout/bundle">{t('వివరాలు', 'details')}</Link></p>
+          <p className="muted small">{t('బండిల్ (కోర్సు + ఒక 1-on-1):', 'Bundle (course + one 1-on-1):')} {money(site.pricing.bundle)} <s>{money(site.pricing.bundleActual)}</s> · {t('మొదటి 20 మందికి', 'first 20 people')} · <Link to="/checkout/bundle">{t('వివరాలు', 'details')}</Link></p>
           <Link to={`/lesson/${first.id}`} className="btn ghost">{t('ఫ్రీ ప్రివ్యూ చూడండి', 'See the free preview')}</Link>
         </aside>
       </div>

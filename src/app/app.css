@@ -8,6 +8,7 @@
 .product::before{content:"";position:absolute;top:-9px;left:50%;width:64px;height:18px;margin-left:-32px;background:rgba(251,191,36,.6);transform:rotate(-3deg)}
 .product:hover{transform:rotate(0) scale(1.02)}.product .muted{color:#555}.product .tag{color:#0a7a55}.product .more{color:#9a5b00}
 .price b{font:700 2rem 'Space Grotesk',sans-serif;color:var(--amber)}.product .price b{color:#171717}
+.price s{font-size:1.2rem;color:#8a8a8a;margin-left:8px}.price .tag{margin-left:8px}
 .honest{margin:34px 0;padding:20px 22px;border-left:4px solid var(--amber);background:var(--panel);border-radius:0 14px 14px 0}.honest b{font-size:1.5rem;color:var(--amber)}
 .split-c{display:grid;gap:36px;margin-top:20px}@media(min-width:900px){.split-c{grid-template-columns:1fr 340px;align-items:start}.buy{position:sticky;top:96px}}
 .buy{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;display:grid;gap:14px}

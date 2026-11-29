@@ -157,11 +157,16 @@
   "pricing": {
     "currency": "₹",
     "course": 999,
+    "courseNextSeats": 30,
+    "courseActual": 1999,
     "founding": 499,
     "foundingSeats": 20,
     "oneOnOne": 499,
+    "oneOnOneActual": 999,
     "oneOnOneMinutes": 30,
-    "bundle": 1299
+    "bundle": 1299,
+    "bundleActual": 2500,
+    "bundleSeats": 20
   },
   "aboutStills": []
 }
