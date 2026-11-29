@@ -11,6 +11,17 @@ npm run build      # vite build + prerender (per-page titles, Open Graph tags, s
 Render settings: Build `npm install && npm run build` · Publish directory `dist`.
 `npm run build` writes a real HTML file per route (`dist/v/<slug>/index.html` etc.), so deep links and WhatsApp previews work without a rewrite rule.
 
+## Round 2 (29 Nov 2026) – what changed
+- **English is the default**; EN / తెలుగు toggle in the header and footer, remembered in localStorage. Prerendered titles/OG are English-first with Telugu alongside.
+- **Facebook (Bhoothaddam D)** is in every handle row: header, hero buttons, footer, Services, About, JSON-LD. `site.json` → `facebook` (share link) and `facebookCanonical`. Followers: `stats.facebookFollowers`.
+- **Draggable lens hero** (`src/LensStage.tsx`): drag the ring (finger on mobile, arrow keys too) and it magnifies the hidden system; a soft "lock" pop + handwritten callout fire when it settles on a detail. The line-art phone/tap/pot is a **placeholder** – replace with real stills.
+- Real numbers as type (`site.json` → `highlights`), handwritten layer (Caveat + Lakki Reddy), Polaroid collage, a mini-lens on every video card, scroll = zoom between sections, first-person copy.
+- **Reveal bug guarded**: the observer watches the unclipped `<section>` and adds `.in` to the inner `.reveal` (never observe an element that hides itself). Mobile hero bottom padding stays 64px.
+- **Real stills:** drop JPGs in `public/stills/` and set `"still": "/stills/name.jpg"` on a video in `videos.json`. It is used for cards, the mini-lens, the poster and the OG image. No stills are included – I don't have your frames.
+
+## Merging into your live repo (commit d070364b)
+Your repo already has changes this zip doesn't know about. **Keep your versions of:** `src/data/videos.json` (real reel URLs), `public/favicon.svg`, `public/robots.txt`. Take everything else. If you keep your `videos.json`, nothing breaks: `still` is optional.
+
 ## The two files you edit
 - `src/data/site.json` – links, email, **channel stats** (followers, subs, top-reel views, `asOf` date), Formspree endpoint, the six sponsorship formats and the refusals list.
 - `src/data/videos.json` – one entry per video. **Newest first**: the first published entry is shown as "Latest video" on Home.

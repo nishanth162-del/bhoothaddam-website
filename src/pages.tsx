@@ -1,19 +1,30 @@
-import { lazy, Suspense, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { site, videos, cats, catLabel, fmt, Link, Lens, useLang, type Video } from './lib';
+import { useMemo, useState, type FormEvent, type PointerEvent as RPE, type ReactNode } from 'react';
+import { site, videos, cats, catLabel, fmt, Link, Lens, useLang, type Video, type L } from './lib';
+import LensStage from './LensStage';
 import { ding, whistle } from './sound';
 
-const Hero3D = lazy(() => import('./hero3d'));
 const mail = `mailto:${site.email}?subject=${encodeURIComponent('Bhoothaddam — project enquiry')}`;
 const IG = { href: site.instagram, target: '_blank', rel: 'noopener' } as const;
+const FB = { href: site.facebook, target: '_blank', rel: 'noopener' } as const;
 const YT = { href: site.youtubeSubscribe, target: '_blank', rel: 'noopener' } as const;
 
 /* ---------- shared bits ---------- */
+export function Handles({ compact }: { compact?: boolean }) {
+  return (
+    <span className={`handles${compact ? ' compact' : ''}`}>
+      <a {...IG} aria-label="Instagram">{compact ? 'IG' : 'Instagram'}</a>
+      <a href={site.youtube} target="_blank" rel="noopener" aria-label="YouTube">{compact ? 'YT' : 'YouTube'}</a>
+      <a {...FB} aria-label="Facebook">{compact ? 'FB' : 'Facebook'}</a>
+    </span>
+  );
+}
 function Follow() {
   const { t } = useLang();
   return (
     <div className="row">
       <a className="btn primary" {...IG}>{t('Instagramలో ఫాలో అవ్వండి', 'Follow on Instagram')}</a>
       <a className="btn ghost" {...YT}>{t('లాంగ్-ఫార్మ్ కోసం సబ్‌స్క్రైబ్', 'Subscribe for long-form')}</a>
+      <a className="btn ghost" {...FB}>{t('Facebookలో ఫాలో అవ్వండి', 'Follow on Facebook')}</a>
     </div>
   );
 }
@@ -23,17 +34,14 @@ function Stats() {
   return (
     <div className="stats">
       <div><b>{fmt(s.instagramFollowers)}</b><span>{t('Instagram ఫాలోవర్లు', 'Instagram followers')}</span></div>
+      <div><b>{fmt(s.facebookFollowers)}</b><span>{t('Facebook ఫాలోవర్లు', 'Facebook followers')}</span></div>
       <div><b>{fmt(s.youtubeSubscribers)}</b><span>{t('YouTube సబ్‌స్క్రైబర్లు', 'YouTube subscribers')}</span></div>
-      <div><b>{fmt(s.topReelViews)}</b><span>{t('టాప్ రీల్ వ్యూస్', 'Top reel views')}</span></div>
       <p className="asof">{t('అప్‌డేట్:', 'Updated:')} {d}</p>
     </div>
   );
 }
+// The <section> stays unclipped (the observer watches it); the inner .reveal does the zoom-in.
 function Section({ title, sub, children, id }: { title: string; sub?: string; children: ReactNode; id?: string }) {
-  // NOTE: the clip-path lives on the inner .wrap, NOT on the <section> itself.
-  // IntersectionObserver reports ratio 0 for anything inside a circle(0%) clip,
-  // so observing the clipped element itself never fires — the section must stay
-  // unclipped and only its inner content animates. Do not move .reveal back out.
   return (
     <section id={id}><div className="wrap reveal">
       <h2>{title}</h2>{sub && <p className="muted lead">{sub}</p>}{children}
@@ -43,10 +51,17 @@ function Section({ title, sub, children, id }: { title: string; sub?: string; ch
 
 export function VideoCard({ v }: { v: Video }) {
   const { l, t } = useLang(); const long = v.format === 'long';
+  const img = v.still || (v.ytId ? `https://i.ytimg.com/vi/${v.ytId}/hqdefault.jpg` : '');
+  const mv = (e: RPE<HTMLDivElement>) => { // mini-lens: the card zooms into its own inside view
+    const el = e.currentTarget; const b = el.getBoundingClientRect(); const x = e.clientX - b.left, y = e.clientY - b.top;
+    el.style.setProperty('--lx', x + 'px'); el.style.setProperty('--ly', y + 'px');
+    el.style.setProperty('--bx', (x / b.width) * 100 + '%'); el.style.setProperty('--by', (y / b.height) * 100 + '%');
+  };
   return (
     <Link to={`/v/${v.slug}`} className={`card lensy${long ? ' wide' : ''}`}>
-      <div className={`thumb ${long ? 'w169' : 'w916'}`}>
-        {v.ytId ? <img loading="lazy" decoding="async" src={`https://i.ytimg.com/vi/${v.ytId}/hqdefault.jpg`} alt="" /> : <div className="thumb-ph"><Lens size={46} /></div>}
+      <div className={`thumb ${long ? 'w169' : 'w916'}`} onPointerMove={mv} onPointerDown={mv}>
+        {img ? <img loading="lazy" decoding="async" src={img} alt="" /> : <div className="thumb-ph"><Lens size={46} /></div>}
+        <span className={`mini${img ? '' : ' inside'}`} style={img ? { backgroundImage: `url(${img})` } : undefined} aria-hidden="true" />
         <span className="badge">{long ? t('లాంగ్', 'Long') : t('షార్ట్', 'Short')}</span>
         {v.status === 'coming' && <span className="badge soon">{t('త్వరలో', 'Soon')}</span>}
       </div>
@@ -63,7 +78,7 @@ function Embed({ v }: { v: Video }) {
   const cls = `embed ${wide ? 'w169' : 'w916'}`;
   if (v.status === 'coming') return <div className={`${cls} ph`}><Lens size={54} /><p>{t('త్వరలో వస్తుంది', 'Coming soon')}</p></div>;
   if (!v.ytId) return (
-    <div className={`${cls} ph`}><Lens size={54} />
+    <div className={`${cls} ph`}>{v.still ? <img className="still" src={v.still} alt="" /> : <Lens size={54} />}
       <a className="btn primary" href={v.igUrl || site.instagram} target="_blank" rel="noopener">{t('Instagramలో చూడండి', 'Watch on Instagram')}</a></div>
   );
   return (
@@ -71,7 +86,7 @@ function Embed({ v }: { v: Video }) {
       {on
         ? <iframe src={`https://www.youtube-nocookie.com/embed/${v.ytId}?autoplay=1&rel=0`} title={l(v.title)} allow="autoplay; encrypted-media; picture-in-picture; web-share" allowFullScreen />
         : <button className="embed-btn" onClick={() => setOn(true)} aria-label={t('ప్లే', 'Play')}>
-            <img loading="lazy" decoding="async" src={`https://i.ytimg.com/vi/${v.ytId}/hqdefault.jpg`} alt="" /><span className="play">▶</span></button>}
+            <img loading="lazy" decoding="async" src={v.still || `https://i.ytimg.com/vi/${v.ytId}/hqdefault.jpg`} alt="" /><span className="play">▶</span></button>}
     </div>
   );
 }
@@ -96,63 +111,70 @@ export function Home() {
   const latest = pub[0];
   const longForm = videos.find((v) => v.format === 'long')!;
   const featured = pub.filter((v) => v.featured).slice(0, 6);
+  const hi = site.highlights as { value: string; label: L; note?: L }[];
   return (
     <>
-      <section className="hero">
-        <Suspense fallback={null}><Hero3D /></Suspense>
-        <div className="wrap hero-in">
-          <p className="kicker"><Lens size={22} /> {t('తెలుగులో 3D సైన్స్', 'Telugu 3D science')}</p>
-          <h1>{t('చిన్న చర్య. పెద్ద సైన్స్.', 'A tiny action. A huge system.')}</h1>
-          <p className="lead">{t('ఫోన్ ట్యాప్, ఒక సిప్, ఒక క్లిక్ — వెనుక దాగిన యంత్రాంగాన్ని భూతద్దంతో చూపిస్తాం.', 'A phone tap, a sip, a click — we zoom through the lens to show the machinery hidden behind it.')}</p>
+      <section className="hero"><div className="wrap hero-grid">
+        <div className="hero-copy">
+          <p className="kicker hand"><Lens size={22} /> {t('తెలుగులో 3D సైన్స్, ఒక్కో జూమ్‌తో', 'Telugu 3D science, one zoom at a time')}</p>
+          <h1>{t('చిన్న పని. పెద్ద సిస్టమ్.', 'Tiny action. Huge system.')}</h1>
+          <p className="lead">{t('ఒక ఫోన్ ట్యాప్, ఒక సిప్, ఒక క్లిక్ — భూతద్దం పెట్టి చూశా, వెనుక ఎంత పెద్ద మెషినరీ ఉందో! లెన్స్‌ను లాగి మీరే చూడండి.', 'I zoomed into a phone tap, a sip, a click — and found the machinery hiding behind it. Drag the lens and see for yourself.')}</p>
           <Follow />
-          <div className="row"><Link to="/services" className="btn text">{t('బ్రాండ్ల కోసం: మాతో పని చేయండి →', 'For brands: work with us →')}</Link></div>
+          <div className="row"><Link to="/services" className="btn text">{t('బ్రాండ్ల కోసం: మాతో పని చేయండి →', 'For brands: work with me →')}</Link></div>
           <Stats />
         </div>
-      </section>
+        <LensStage />
+      </div></section>
+
+      <section><div className="wrap reveal"><div className="bignums">
+        {hi.map((h, i) => (
+          <div className={`bn b${i + 1}`} key={i}><b>{h.value}</b><span>{l(h.label)}</span>{h.note && <em className="hand">{l(h.note)}</em>}</div>
+        ))}
+      </div></div></section>
 
       {latest && (
-        <Section title={t('తాజా వీడియో', 'Latest video')}>
+        <Section title={t('ఇప్పుడే వచ్చింది', 'Fresh off the render')}>
           <div className="split">
             <Embed v={latest} />
             <div>
               <small className="tag">{l(catLabel(latest.category))}</small>
               <h3 className="big">{l(latest.title)}</h3>
               <p className="muted">{l(latest.summary)}</p>
-              <div className="row"><Link to={`/v/${latest.slug}`} className="btn primary">{t('వివరాలు, సంఖ్యలు, సోర్సులు', 'Facts, numbers & sources')}</Link></div>
+              <div className="row"><Link to={`/v/${latest.slug}`} className="btn primary">{t('సంఖ్యలు, సోర్సులు చూడండి', 'See the numbers & sources')}</Link></div>
             </div>
           </div>
         </Section>
       )}
 
-      <Section title={t('మేము ఎలా వివరిస్తాం', 'How we explain')} sub={t('ప్రతి వీడియో ఒకే ఫార్ములా.', 'Every video follows one formula.')}>
+      <Section title={t('నేను ఎలా వివరిస్తా', 'How I explain things')} sub={t('ప్రతి వీడియోకు ఒకటే ఫార్ములా.', 'Every video runs on one formula.')}>
         <ol className="steps">
-          <li className="lensy"><i>1</i><b>{t('రోజువారీ చర్య', 'Everyday action')}</b><span>{t('మీరు రోజూ చేసే ఒక చిన్న పని.', 'Something tiny you do every day.')}</span></li>
-          <li className="lensy"><i>2</i><b>{t('భూతద్దం లెన్స్', 'The Bhoothaddam lens')}</b><span>{t('కెమెరా గ్లాస్ లోపలికి జూమ్ అవుతుంది.', 'The camera zooms through the glass.')}</span></li>
-          <li className="lensy"><i>3</i><b>{t('దాగిన వ్యవస్థ', 'The hidden system')}</b><span>{t('అసలు యంత్రాంగం — సంఖ్యలు, యూనిట్లతో, సోర్సులతో.', 'The real machinery, in numbers with units and sources.')}</span></li>
+          <li className="lensy"><i>1</i><b>{t('రోజువారీ పని', 'An everyday thing')}</b><span>{t('మీరు ఆలోచించకుండా చేసే చిన్న పని.', 'Something you do without thinking.')}</span></li>
+          <li className="lensy"><i>2</i><b>{t('భూతద్దం', 'The lens')}</b><span>{t('కెమెరా గ్లాస్ లోపలికి జూమ్ అవుతుంది.', 'The camera dives through the glass.')}</span></li>
+          <li className="lensy"><i>3</i><b>{t('దాగిన సిస్టమ్', 'The hidden system')}</b><span>{t('నిజమైన సంఖ్యలు, యూనిట్లు, సోర్సులు. ఫుల్ స్టాప్.', 'Real numbers, units, sources. No fluff.')}</span></li>
         </ol>
       </Section>
 
-      <Section title={t('లాంగ్-ఫార్మ్ కథలు', 'Long-form stories')}>
+      <Section title={t('పెద్ద కథ', 'The long one')}>
         <div className="longcard lensy">
           <div>
-            <small className="tag">{t('మా మొదటి లాంగ్-ఫార్మ్ · త్వరలో', 'Our first long-form · coming soon')}</small>
+            <small className="tag">{t('నా మొదటి లాంగ్-ఫార్మ్ · త్వరలో', 'My first long-form · coming soon')}</small>
             <h3 className="big">{l(longForm.title)}</h3>
             <p className="muted">{l(longForm.summary)}</p>
             <ul className="journey"><li>{t('లారీలు', 'Lorries')}</li><li>{t('పాత్రలు', 'Vessels')}</li><li>{t('హాల్', 'Hall')}</li><li>{t('సేవ', 'Seva')}</li></ul>
-            <div className="row"><a className="btn primary" {...YT}>{t('సబ్‌స్క్రైబ్ చేయండి', 'Subscribe on YouTube')}</a><Link to={`/v/${longForm.slug}`} className="btn ghost">{t('మరింత', 'More')}</Link></div>
+            <div className="row"><a className="btn primary" {...YT}>{t('YouTubeలో సబ్‌స్క్రైబ్', 'Subscribe on YouTube')}</a><Link to={`/v/${longForm.slug}`} className="btn ghost">{t('మరింత', 'More')}</Link></div>
           </div>
         </div>
       </Section>
 
-      <Section title={t('సేవలు', 'Services')} sub={t('బ్రాండ్లు, పాఠశాలల కోసం — ధరల గురించి మాట్లాడదాం.', 'For brands and schools — let’s talk about your project.')}>
+      <Section title={t('మీ ప్రొడక్ట్ ఉందా? భూతద్దం పెడదాం.', 'Got a product? Let me zoom into it.')} sub={t('బ్రాండ్లు, పాఠశాలల కోసం — మీ ప్రాజెక్ట్ గురించి మాట్లాడదాం.', 'For brands and schools — let’s talk about your project.')}>
         <div className="two">
           <Link to="/services#client" className="panel lensy"><h3>{t('క్లయింట్ 3D వీడియోలు', 'Client 3D videos')}</h3><p className="muted">{t('30–60 సెకన్ల వర్టికల్ ప్రొడక్ట్ ఎక్స్‌ప్లైనర్లు — మీ ఛానెల్ కోసం.', '30–60s vertical product explainers, made for your channel.')}</p><span className="more">{t('వివరాలు →', 'Details →')}</span></Link>
           <Link to="/services#sponsor" className="panel lensy"><h3>{t('ఛానెల్ స్పాన్సర్‌షిప్‌లు', 'Channel sponsorships')}</h3><p className="muted">{t('ఆరు ఫార్మాట్లు మాత్రమే — కథకు సరిపోతేనే.', 'Six formats only — and only when it belongs in the story.')}</p><span className="more">{t('వివరాలు →', 'Details →')}</span></Link>
         </div>
       </Section>
 
-      <Section title={t('ఎంపిక చేసిన వీడియోలు', 'Featured videos')}>
-        <div className="grid">{featured.map((v) => <VideoCard key={v.id} v={v} />)}</div>
+      <Section title={t('నా డెస్క్ మీద ఉన్నవి', 'Pinned to my desk')}>
+        <div className="collage">{featured.map((v) => <VideoCard key={v.id} v={v} />)}</div>
         <div className="row center"><Link to="/videos" className="btn ghost">{t('అన్ని వీడియోలు', 'All videos')}</Link></div>
       </Section>
 
@@ -160,7 +182,7 @@ export function Home() {
         <Follow /><Stats />
       </Section>
 
-      <Section title={t('తర్వాత దేన్ని జూమ్ చేయాలి?', 'What should we zoom into next?')} sub={t('మీ ప్రశ్న చెప్పండి — తర్వాతి వీడియో అదే కావచ్చు.', 'Send your question — it could be our next video.')}>
+      <Section title={t('తర్వాత దేన్ని జూమ్ చేయమంటారు?', 'What should I zoom into next?')} sub={t('మీ ప్రశ్న చెప్పండి — తర్వాతి వీడియో అదే కావచ్చు.', 'Send your question — it could be the next video.')}>
         <Link to="/suggest" className="btn primary">{t('టాపిక్ సూచించండి', 'Suggest a topic')}</Link>
       </Section>
     </>
@@ -279,7 +301,7 @@ export function About() {
   return (
     <section><div className="wrap narrow">
       <h1 className="h1s">{t('భూతద్దం అంటే?', 'What is Bhoothaddam?')}</h1>
-      <p className="lead">{t('భూతద్దం అంటే మాగ్నిఫైయింగ్ గ్లాస్. రోజువారీ వస్తువులను దగ్గరగా చూసి, వాటి లోపల దాగిన సైన్స్‌ను బయటపెడతాం.', 'Bhoothaddam is Telugu for “magnifying glass”. We zoom into everyday things to show the science hidden inside.')}</p>
+      <p className="lead">{t('భూతద్దం అంటే మాగ్నిఫైయింగ్ గ్లాస్. రోజువారీ వస్తువులను దగ్గరగా చూసి, వాటి లోపల దాగిన సైన్స్‌ను బయటపెడతా.', 'Bhoothaddam is Telugu for “magnifying glass”. I zoom into everyday things to show the science hidden inside.')}</p>
       <h2>{t('మా లక్ష్యం', 'Mission')}</h2>
       <p className="muted">{t('సైన్స్ తెలుగులో, చూసి అర్థమయ్యేలా. చిన్న చర్య వెనుక ఉన్న భారీ వ్యవస్థను నిజమైన సంఖ్యలు, యూనిట్లు, సోర్సులతో చూపిస్తాం.', 'Science in Telugu, made visual. We show the huge system behind a tiny action, with real numbers, units and sources.')}</p>
       <h2>{t('ఎలా తయారవుతుంది', 'How a video is made')}</h2>
@@ -292,7 +314,7 @@ export function About() {
         <li>{t('తెలుగు వాయిస్-ఓవర్, రోమన్ తెలుగు సబ్‌టైటిళ్లు', 'Telugu voice-over with romanized Telugu subtitles')}</li>
         <li>{t('హైదరాబాద్, ఆంధ్ర తీరం వంటి స్థానిక కోణాలు', 'Local angles: Hyderabad, the AP coast, Charminar')}</li>
       </ul>
-      <p className="muted">{t('భూతద్దం ఒక్కరు నడిపే స్టూడియో.', 'Bhoothaddam is a one-person studio.')}</p>
+      <p className="muted">{t('భూతద్దం ఒక్కరు నడిపే స్టూడియో — స్క్రిప్ట్ నుంచి 3D వరకు అన్నీ నేనే.', 'Bhoothaddam is a one-person studio — script to 3D, it’s all me.')}</p>
       <Follow />
     </div></section>
   );
@@ -336,6 +358,7 @@ export function Services() {
       <h1 className="h1s">{t('మీ ప్రొడక్ట్‌ను భూతద్దం కింద చూపిద్దాం', 'Put your product under the Bhoothaddam lens')}</h1>
       <p className="muted lead">{t('3D యానిమేషన్ ఎక్స్‌ప్లైనర్లు — బ్రాండ్లకు, పాఠశాలలకు.', '3D-animated explainers for brands and schools.')}</p>
       <Stats />
+      <p className="handles-row"><Handles /> · <a href={mail}>{site.email}</a></p>
 
       <div id="client" className="panel big-p">
         <h2>{t('1 · క్లయింట్ 3D వీడియోలు', '1 · Client 3D videos')}</h2>

@@ -17,7 +17,7 @@ section{padding:52px 0}h2{font-size:clamp(1.4rem,3.4vw,2rem);margin:28px 0 14px}
 .hdr-in{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
 .logo{display:flex;align-items:center;gap:8px;font-size:1.1rem}.logo b{font-family:'Space Grotesk','Noto Sans Telugu',sans-serif}
 .nav{display:flex;gap:4px;order:3;width:100%;overflow-x:auto;scrollbar-width:none}.nav a{padding:6px 12px;border-radius:99px;white-space:nowrap;color:var(--muted);font-size:.95rem}.nav a:hover{color:var(--text);background:var(--panel2)}
-.tools{display:flex;gap:6px;margin-left:auto}.chip-btn{background:var(--panel);border:1px solid var(--line);border-radius:99px;min-width:38px;height:38px;padding:0 10px}
+.tools{display:flex;gap:6px;margin-left:auto;align-items:center}.chip-btn{background:var(--panel);border:1px solid var(--line);border-radius:99px;min-width:38px;height:38px;padding:0 10px}
 @media(min-width:760px){.nav{order:0;width:auto;margin-left:20px}}
 /* buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 20px;border-radius:99px;border:1px solid var(--line);font-weight:600;background:transparent;text-align:center}
@@ -26,18 +26,31 @@ section{padding:52px 0}h2{font-size:clamp(1.4rem,3.4vw,2rem);margin:28px 0 14px}
 .btn:disabled{opacity:.6}
 .row{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}.row.center{justify-content:center}
 /* hero */
-.hero{position:relative;min-height:calc(100svh - 96px);display:flex;align-items:center;padding:40px 0;overflow:hidden}
-@media(max-width:759px){.hero{padding-bottom:64px}} /* keep the 3D lens clear of the stats on phones, no dead space below */
-.hero-canvas{position:absolute;inset:0;z-index:0}.hero-canvas canvas{width:100%!important;height:100%!important;display:block}
-.hero::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(60% 60% at 15% 40%,color-mix(in srgb,var(--bg) 92%,transparent),transparent 70%)}
-.hero-in{position:relative;z-index:2}.hero h1{font-size:clamp(2.2rem,7vw,4.2rem);max-width:14ch;margin:10px 0}
-.kicker{display:inline-flex;align-items:center;gap:8px;color:var(--amber);font-weight:600}
+.hero{padding:36px 0 64px}.hero-grid{display:grid;gap:28px;align-items:center}
+@media(min-width:900px){.hero{padding:56px 0 72px}.hero-grid{grid-template-columns:1.05fr .95fr;gap:40px}}
+.hero h1{font-size:clamp(2.2rem,7vw,4.2rem);max-width:14ch;margin:10px 0}
+.kicker{display:inline-flex;align-items:center;gap:8px;color:var(--amber);font-size:1.4rem}
+.hand{font-family:'Caveat','Lakki Reddy',cursive;color:var(--amber)}
+/* draggable lens stage */
+.stage{position:relative;aspect-ratio:1;width:100%;max-width:520px;margin:0 auto;border:1.5px dashed var(--line);border-radius:22px;transform:rotate(-1.2deg);touch-action:pan-y;user-select:none;color:var(--muted);
+ background:radial-gradient(circle,var(--line) 1px,transparent 1.5px) 0 0/18px 18px,var(--panel)}
+.layer{position:absolute;inset:0;width:100%;height:100%}.outside{overflow:visible}
+.inside{background:linear-gradient(150deg,#0b0620,#06201b);border-radius:22px;overflow:hidden;color:#fff}
+.stage:not(.dragging) .inside{transition:clip-path .25s}
+.inside-3d,.inside-3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.flow{stroke-dasharray:2 2;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-8}}
+@media(prefers-reduced-motion:reduce){.flow{animation:none}}
+.lens-ring{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);cursor:grab;touch-action:none;border-radius:50%;z-index:3}
+.stage:not(.dragging) .lens-ring{transition:left .25s,top .25s}.lens-ring.drag{cursor:grabbing}
+.lens-ring svg{width:100%;height:100%;filter:drop-shadow(0 4px 10px rgba(0,0,0,.4))}
+.hint{position:absolute;right:8%;bottom:6%;font-size:1.5rem;transform:rotate(-4deg);pointer-events:none;animation:nudge 2s ease-in-out infinite}@keyframes nudge{50%{transform:rotate(-4deg) translate(4px,-3px)}}
+.callout{position:absolute;font-size:1.5rem;line-height:1.2;max-width:60%;transform:rotate(-3deg);pointer-events:none;z-index:4;text-shadow:0 2px 8px var(--bg);color:var(--amber)}
 .stats{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:24px;align-items:flex-end}
 .stats div{display:flex;flex-direction:column}.stats b{font:700 1.7rem 'Space Grotesk',sans-serif;color:var(--amber)}.stats span{color:var(--muted);font-size:.85rem}.asof{width:100%;color:var(--muted);font-size:.8rem}
-/* reveal: a circle "lens" opens over each section */
-.reveal{clip-path:circle(0% at 50% 8%);opacity:.2;transition:clip-path 1s cubic-bezier(.2,.7,.2,1),opacity .7s}
-.reveal.in{clip-path:circle(150% at 50% 8%);opacity:1}
-@media(prefers-reduced-motion:reduce){.reveal{clip-path:none;opacity:1;transition:none}html{scroll-behavior:auto}}
+/* scroll = zoom: inner .reveal scales in; <section> (observed) is never hidden */
+.reveal{transform:scale(.9);transform-origin:50% 0;opacity:0;transition:transform .9s cubic-bezier(.2,.7,.2,1),opacity .6s}
+.reveal.in{transform:none;opacity:1}
+@media(prefers-reduced-motion:reduce){.reveal{transform:none;opacity:1;transition:none}html{scroll-behavior:auto}}
 /* cards */
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}@media(min-width:760px){.grid{grid-template-columns:repeat(4,1fr);gap:18px}}
 .card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}.card.wide{grid-column:span 2}
@@ -75,8 +88,37 @@ section{padding:52px 0}h2{font-size:clamp(1.4rem,3.4vw,2rem);margin:28px 0 14px}
 /* footer */
 .ftr{border-top:1px solid var(--line);padding:36px 0 24px;margin-top:40px}.ftr-in{display:grid;gap:22px}@media(min-width:760px){.ftr-in{grid-template-columns:1.4fr 1fr auto;align-items:start}}
 .ftr-links{display:grid;gap:6px}.ftr-links a:hover{color:var(--amber)}.copy{margin-top:22px;font-size:.85rem}
-.lang-toggle{display:flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;width:max-content}.lang-toggle button{background:none;border:0;padding:8px 16px}.lang-toggle [aria-pressed=true]{background:var(--amber);color:var(--on-amber);font-weight:600}
+.lang-toggle{display:flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;width:max-content}.lang-toggle button{background:none;border:0;padding:8px 14px;min-height:38px}.lang-toggle [aria-pressed=true]{background:var(--amber);color:var(--on-amber);font-weight:600}
 /* lens cursor (desktop only) */
 .cursor-lens{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:1.5px solid var(--amber);border-radius:50%;pointer-events:none;z-index:99;opacity:0;transition:width .2s,height .2s,margin .2s,opacity .2s,background .2s}
 .cursor-lens[data-on="1"]{opacity:.85}.cursor-lens[data-big="1"]{width:64px;height:64px;margin:-32px 0 0 -32px;background:color-mix(in srgb,var(--amber) 10%,transparent)}
 @media(pointer:coarse){.cursor-lens{display:none}}
+
+/* handles, socials */
+.handles{display:inline-flex;gap:14px;flex-wrap:wrap}.handles a:hover{color:var(--amber)}.handles.compact{gap:4px}
+.handles.compact a{padding:4px 10px;border:1px solid var(--line);border-radius:99px;font-size:.8rem;font-weight:600;color:var(--muted)}
+/* Header social chips (IG/YT/FB) live inside the nav: hidden on phones, where the
+   nav is a horizontal scroll row and the chips clip off the right edge. The same
+   handles are in the hero follow buttons and the footer, so nothing is lost. */
+.nav-soc{margin-left:8px;display:none;align-items:center;white-space:nowrap}
+@media(min-width:760px){.nav-soc{display:inline-flex}}
+.ftr-links .handles{display:flex;flex-direction:column;gap:6px}.handles-row{margin:8px 0 20px;color:var(--muted)}
+/* real numbers as type */
+.bignums{display:grid;gap:22px}@media(min-width:860px){.bignums{grid-template-columns:1.5fr 1fr 1fr;align-items:end}}
+.bn b{display:block;font:700 clamp(2.8rem,10vw,5.4rem)/1 'Space Grotesk',sans-serif;color:var(--amber);letter-spacing:-.03em}
+.bn.b1 b{font-size:clamp(3rem,13vw,7.6rem)}.bn span{display:block;color:var(--muted);max-width:30ch}.bn em{display:block;font-style:normal;font-size:1.6rem;transform:rotate(-3deg);margin-top:6px}
+.bn.b2{transform:rotate(1.6deg)}.bn.b3{transform:rotate(-1deg)}
+/* collage: Polaroids, taped on, deliberately uneven */
+.collage{display:grid;grid-template-columns:repeat(2,1fr);gap:22px 16px;padding-top:10px}
+.collage .card{background:#f3efe4;color:#171717;border:0;border-radius:3px;padding:8px 8px 2px;overflow:visible;box-shadow:0 12px 26px rgba(0,0,0,.35);transform:rotate(var(--rot,0deg));transition:transform .25s}
+.collage .card:nth-child(odd){--rot:-1.6deg}.collage .card:nth-child(even){--rot:1.2deg;margin-top:16px}
+.collage .card:hover{transform:rotate(0) scale(1.03);z-index:2}.collage .card::before{content:"";position:absolute;top:-9px;left:50%;width:64px;height:18px;margin-left:-32px;background:rgba(251,191,36,.6);transform:rotate(-3deg);z-index:2}
+.collage .thumb{border-radius:2px}.collage .card-b small{color:#0a7a55}.collage .card::after{display:none}
+@media(min-width:860px){.collage{grid-template-columns:repeat(12,1fr);gap:26px 20px}
+ .collage .card:nth-child(1){grid-column:span 5;grid-row:span 2}.collage .card:nth-child(2){grid-column:span 3}.collage .card:nth-child(3){grid-column:span 4;margin-top:34px}
+ .collage .card:nth-child(4){grid-column:span 4;margin-top:-6px}.collage .card:nth-child(5){grid-column:span 3;margin-top:22px}.collage .card:nth-child(6){grid-column:6/span 4;margin-top:6px}}
+/* mini-lens on every card */
+.mini{position:absolute;left:var(--lx,50%);top:var(--ly,50%);width:88px;height:88px;margin:-44px 0 0 -44px;border-radius:50%;border:2.5px solid var(--amber);opacity:0;transform:scale(.6);transition:opacity .2s,transform .2s;pointer-events:none;background:#06201b center/260% no-repeat;background-position:var(--bx,50%) var(--by,50%);box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.mini.inside{background:repeating-linear-gradient(0deg,transparent 0 7px,rgba(52,211,153,.45) 7px 8px),repeating-linear-gradient(90deg,transparent 0 7px,rgba(167,139,250,.45) 7px 8px),#06201b}
+.thumb:hover .mini{opacity:1;transform:none}.embed .still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.35}
+@media(pointer:coarse){.thumb:active .mini{opacity:1;transform:none}}

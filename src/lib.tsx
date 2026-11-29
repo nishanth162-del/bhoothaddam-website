@@ -6,7 +6,7 @@ export { site };
 export type L = { te: string; en: string };
 export type Video = {
   id: string; slug: string; status: 'published' | 'coming'; format: 'short' | 'long'; category: string;
-  featured?: boolean; title: L; ytId: string; igUrl: string; igViews?: number; summary: L;
+  featured?: boolean; still?: string; title: L; ytId: string; igUrl: string; igViews?: number; summary: L;
   facts: { value: string; unit: string; label: L }[]; sources: { name: string; url: string }[]; note?: L;
 };
 export const videos = raw as Video[];
@@ -25,7 +25,7 @@ type Lang = 'te' | 'en';
 const LangCtx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (te: string, en: string) => string; l: (o: L) => string }>(null as never);
 export const useLang = () => useContext(LangCtx);
 export function LangProvider({ children }: { children: ReactNode }) {
-  const [lang, setL] = useState<Lang>(() => { try { return localStorage.getItem('bh-lang') === 'en' ? 'en' : 'te'; } catch { return 'te'; } });
+  const [lang, setL] = useState<Lang>(() => { try { return localStorage.getItem('bh-lang') === 'te' ? 'te' : 'en'; } catch { return 'en'; } });
   const setLang = (x: Lang) => { setL(x); try { localStorage.setItem('bh-lang', x); } catch { /* ignore */ } };
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   return <LangCtx.Provider value={{ lang, setLang, t: (te, en) => (lang === 'te' ? te : en), l: (o) => o[lang] }}>{children}</LangCtx.Provider>;

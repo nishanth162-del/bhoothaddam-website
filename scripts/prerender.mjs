@@ -12,16 +12,16 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g
 const og = `${D}/og.png`;
 
 const pages = [
-  ['/', 'భూతద్దం (Bhoothaddam) — తెలుగులో 3D సైన్స్ వివరణలు | Telugu 3D science explainers',
-    'రోజువారీ చిన్న చర్యల వెనుక దాగిన సైన్స్‌ను తెలుగులో 3Dలో చూపిస్తాం. Telugu 3D science explainers: tiny everyday actions, huge hidden systems.', og],
-  ['/videos', 'వీడియోలు | Videos — Bhoothaddam', 'అన్ని భూతద్దం వీడియోలు: శరీరం, టెక్, ఇంజనీరింగ్, రోజువారీ వస్తువులు. All Bhoothaddam science explainers in Telugu.', og],
-  ['/services', 'బ్రాండ్ల కోసం 3D వీడియోలు & స్పాన్సర్‌షిప్‌లు | Services — Bhoothaddam', '30–60 సెకన్ల 3D ప్రొడక్ట్ ఎక్స్‌ప్లైనర్లు మరియు ఛానెల్ స్పాన్సర్‌షిప్‌లు. 3D product explainers for brands and channel sponsorships.', og],
-  ['/about', 'మా గురించి | About — Bhoothaddam', 'భూతద్దం అంటే ఏమిటి, మా లక్ష్యం, వీడియోలు ఎలా తయారవుతాయి. What Bhoothaddam means and how we make our videos.', og],
-  ['/suggest', 'టాపిక్ సూచించండి | Suggest a topic — Bhoothaddam', 'తర్వాతి వీడియోకు మీ ప్రశ్న చెప్పండి. Tell us what to zoom into next.', og],
+  ['/', 'Bhoothaddam — Telugu 3D science explainers | భూతద్దం',
+    'Tiny everyday actions, huge hidden systems — explained in 3D, in Telugu. రోజువారీ చిన్న చర్యల వెనుక దాగిన సైన్స్‌ను తెలుగులో 3Dలో చూపిస్తాం.', og],
+  ['/videos', 'Videos | వీడియోలు — Bhoothaddam', 'All Bhoothaddam science explainers in Telugu: body, tech, engineering, everyday objects. అన్ని భూతద్దం వీడియోలు.', og],
+  ['/services', 'Services: 3D videos & sponsorships | సేవలు — Bhoothaddam', '30–60s 3D product explainers and channel sponsorships. 30–60 సెకన్ల 3D ప్రొడక్ట్ ఎక్స్‌ప్లైనర్లు, ఛానెల్ స్పాన్సర్‌షిప్‌లు.', og],
+  ['/about', 'About | మా గురించి — Bhoothaddam', 'What Bhoothaddam means and how each video is made. భూతద్దం అంటే ఏమిటి, వీడియోలు ఎలా తయారవుతాయి.', og],
+  ['/suggest', 'Suggest a topic | టాపిక్ సూచించండి — Bhoothaddam', 'Tell me what to zoom into next. తర్వాతి వీడియోకు మీ ప్రశ్న చెప్పండి.', og],
 ];
 for (const v of vids) {
-  pages.push([`/v/${v.slug}`, `${v.title.te} | ${v.title.en} — Bhoothaddam`, `${v.summary.te} ${v.summary.en}`,
-    v.ytId ? `https://i.ytimg.com/vi/${v.ytId}/hqdefault.jpg` : og]);
+  pages.push([`/v/${v.slug}`, `${v.title.en} | ${v.title.te} — Bhoothaddam`, `${v.summary.en} ${v.summary.te}`,
+    v.still ? D + v.still : v.ytId ? `https://i.ytimg.com/vi/${v.ytId}/hqdefault.jpg` : og]);
 }
 
 const render = (title, desc, url, img) =>

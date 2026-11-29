@@ -30,3 +30,4 @@ export const pop = () => tone('sine', 700, 260, 0.09, 0.12);
 export const boing = () => { tone('triangle', 180, 520, 0.18, 0.16, 22); tone('triangle', 520, 160, 0.4, 0.14, 22, 0.16); };
 export const ding = () => { tone('sine', 1320, 1318, 1.1, 0.14); tone('sine', 1980, 1978, 0.8, 0.06); };
 export const whistle = () => tone('sine', 1500, 220, 0.8, 0.14, 9);
+export const lock = () => { tone('sine', 520, 900, 0.07, 0.09); tone('sine', 900, 900, 0.09, 0.05, 0, 0.05); };
