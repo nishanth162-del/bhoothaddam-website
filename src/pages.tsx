@@ -268,7 +268,7 @@ export function VideoPage({ slug }: { slug: string }) {
     <section><div className="wrap">
       <p className="crumb"><Link to="/videos">← {t('వీడియోలు', 'Videos')}</Link></p>
       <div className="split vhead">
-        <div className="lensframe"><Embed v={v} /><span className="lf-note hand">{t('భూతద్దం కింద ↙', 'under the lens ↙')}</span></div>
+        <div className="lensframe"><Embed v={v} /></div>
         <div>
           <small className="tag">{l(catLabel(v.category))} · {v.format === 'long' ? t('లాంగ్-ఫార్మ్', 'Long-form') : t('షార్ట్', 'Short')}</small>
           <h1 className="h1s">{l(v.title)}</h1>

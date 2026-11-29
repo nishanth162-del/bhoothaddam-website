@@ -144,15 +144,11 @@ main{counter-reset:sec}
  .collage.lib .card:nth-child(6n+1){grid-column:span 5}.collage.lib .card:nth-child(6n+2){grid-column:span 3;margin-top:30px}.collage.lib .card:nth-child(6n+3){grid-column:span 4;margin-top:8px}
  .collage.lib .card:nth-child(6n+4){grid-column:span 3;margin-top:-4px}.collage.lib .card:nth-child(6n+5){grid-column:span 5;margin-top:26px}.collage.lib .card:nth-child(6n){grid-column:span 4;margin-top:0}
  .collage.rel .card{grid-column:span 4}.collage.rel .card:nth-child(2){margin-top:30px}}
-/* video page: the lens cutaway frames the embed */
+/* video page: the poster sits in a frame (slight tilt kept). The decorative lens ring + handle
+   and the "under the lens" note were removed 29 Nov 2026 at the user's call — the ring was
+   redundant decoration on video pages (the real lens lives on the home hero) and kept covering
+   the title. Do not re-add the ring here. */
 .lensframe{position:relative;max-width:420px}.lensframe .embed{position:relative;z-index:1;transform:rotate(-1deg)}
-/* lens ring, fixed size (29 Nov 2026): it used to be 82% of the frame width, so whenever the embed
-   had no height yet (IG iframe still loading, or a short 16:9 poster) the ring exploded to ~295px
-   and covered the title. A fixed 200px ring can never do that — it fits a 16:9 poster exactly. */
-.lensframe::before{content:"";position:absolute;width:200px;height:200px;right:-10px;top:-10px;border:9px solid var(--amber);border-radius:50%;background:color-mix(in srgb,var(--violet) 16%,transparent);z-index:0}
-.lensframe::after{content:"";position:absolute;width:84px;height:16px;right:-14px;top:158px;background:var(--amber);border-radius:10px;transform:rotate(48deg);transform-origin:left center;z-index:0}
-.lf-note{position:absolute;left:-6px;bottom:-34px;font-size:1.4rem;transform:rotate(-3deg)}
-@media(max-width:859px){.lensframe::after{display:none}.lf-note{left:2px;bottom:-30px}}
 .fact{position:relative;padding-top:30px}.fact .ann{position:absolute;top:6px;right:12px;font-size:1.2rem;transform:rotate(3deg)}
 /* suggest: notebook page */
 .notebook{position:relative;padding:34px 24px 34px 62px;border-radius:6px;background:#f6f1e4;color:#1b1b1b;box-shadow:0 16px 40px rgba(0,0,0,.4);transform:rotate(-.6deg);
