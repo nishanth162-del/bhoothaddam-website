@@ -29,3 +29,20 @@ export async function handleSignup({ body, ip }, { pool, limiter, log }) {
   log.info(`signup id=${row.id} product=${product} number=${mask(whatsapp)}`);
   return { status: 200, json: { ok: true } };
 }
+
+/**
+ * Token-gated read of all signups, newest first — so Ash can check who has
+ * joined without Supabase dashboard access. The token is the WAITLIST_TOKEN
+ * env var (same one the old sync used). Read-only: no write, no delete.
+ */
+export async function handleListSignups({ token }, { pool, log }) {
+  const expected = process.env.WAITLIST_TOKEN;
+  if (!expected || token !== expected) return { status: 401, json: { ok: false, error: 'unauthorized' } };
+  try {
+    const r = await pool.query(`select id, created_at, name, whatsapp, product from waitlist_signups order by created_at desc limit 500`);
+    return { status: 200, json: { ok: true, count: r.rows.length, signups: r.rows } };
+  } catch (e) {
+    log.error(`DATABASE LIST FAILED: ${e.message}`);
+    return { status: 500, json: { ok: false, error: 'Could not load signups.' } };
+  }
+}

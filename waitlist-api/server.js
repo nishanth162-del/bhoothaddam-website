@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import pg from 'pg';
-import { handleSignup } from './handler.js';
+import { handleSignup, handleListSignups } from './handler.js';
 import { createRateLimiter } from './lib.js';
 
 const stamp = () => new Date().toISOString();
@@ -38,6 +38,12 @@ app.get('/healthz', async (req, res) => {
 
 app.post('/waitlist', async (req, res) => {
   const out = await handleSignup({ body: req.body, ip: req.ip }, { pool, limiter, log });
+  res.status(out.status).json(out.json);
+});
+
+// Token-gated read of all signups (newest first) — for Ash to check who joined. ?token=<WAITLIST_TOKEN>
+app.get('/signups', async (req, res) => {
+  const out = await handleListSignups({ token: req.query.token }, { pool, log });
   res.status(out.status).json(out.json);
 });
 

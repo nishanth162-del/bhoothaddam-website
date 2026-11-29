@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validate, createRateLimiter, PRODUCTS } from '../lib.js';
-import { handleSignup } from '../handler.js';
+import { handleSignup, handleListSignups } from '../handler.js';
 
 const silent = { info() {}, warn() {}, error() {} };
 const good = { name: 'Ravi Kumar', whatsapp: '+91 98765-43210', product: 'course' };
@@ -53,4 +53,19 @@ test('rate limit: 5 per IP per hour, sliding window, per IP', async () => {
   assert.equal((await send('9.9.9.9', 6)).status, 429);
   assert.equal((await send('8.8.8.8', 7)).status, 200);          // other IP unaffected
   t = 61 * 60 * 1000; assert.equal((await send('9.9.9.9', 8)).status, 200); // window slid
+});
+
+test('list signups: token-gated, newest first', async () => {
+  const rows = [
+    { id: 'u2', created_at: '2026-11-29T10:00:00Z', name: 'Nishanth', whatsapp: '+918951161202', product: 'course' },
+    { id: 'u1', created_at: '2026-11-29T09:00:00Z', name: 'ZZ Test', whatsapp: '+919999900001', product: 'course' },
+  ];
+  const pool = { async query(sql) { assert.match(sql, /from waitlist_signups/i); assert.match(sql, /order by created_at desc/i); return { rows }; } };
+  process.env.WAITLIST_TOKEN = 'tok123';
+  try {
+    const r = await handleListSignups({ token: 'tok123' }, { pool, log: silent });
+    assert.deepEqual([r.status, r.json], [200, { ok: true, count: 2, signups: rows }]);
+    assert.equal((await handleListSignups({ token: 'wrong' }, { pool, log: silent })).status, 401);
+    assert.equal((await handleListSignups({ token: undefined }, { pool, log: silent })).status, 401);
+  } finally { delete process.env.WAITLIST_TOKEN; }
 });

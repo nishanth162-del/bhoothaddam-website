@@ -16,19 +16,22 @@ If the API is unreachable or errors, the site falls back to opening the visitor'
 ## Viewing signups
 Signups live in Supabase, not a Sheet. Open the Supabase dashboard → Table Editor → `waitlist_signups` to see them. To export: Table Editor → Export as CSV. No Google Sheets API, no service account, no extra setup.
 
+Ash can also read them through the API (no dashboard needed): `GET /signups?token=<WAITLIST_TOKEN>` returns all signups, newest first. The token is the `WAITLIST_TOKEN` env var — keep it set; it now guards this read endpoint (the old `/pending` drain is gone).
+
 ## Files
 | File | What |
 |---|---|
-| `server.js` | Express wiring: CORS, JSON limit 32kb, `trust proxy`, `/waitlist`, `/health`, `/healthz` |
-| `handler.js` | The whole signup flow (framework-free, unit-tested) |
+| `server.js` | Express wiring: CORS, JSON limit 32kb, `trust proxy`, `/waitlist`, `/signups`, `/health`, `/healthz` |
+| `handler.js` | The whole signup flow + the token-gated signup list (framework-free, unit-tested) |
 | `lib.js` | Validation, product labels, rate limiter |
 | `migrations/001_waitlist_signups.sql` | Creates the table |
-| `test/waitlist.test.js` | 7 tests (`npm test --prefix waitlist-api`) |
+| `test/waitlist.test.js` | 8 tests (`npm test --prefix waitlist-api`) |
 
 ## Env vars (set on the Render **waitlist-api** service)
 | Var | Required | Notes |
 |---|---|---|
 | `DATABASE_URL` | **yes** | Supabase Postgres connection string. Service exits at startup if missing. |
+| `WAITLIST_TOKEN` | **yes** | Secret token guarding `GET /signups`. Keep it set — do NOT remove it (it no longer serves the old sync; it guards the read endpoint). |
 | `EXTRA_ORIGINS` | no | Extra allowed origins, comma-separated. Already allowed: `https://bhoothaddam.in`, `https://www.bhoothaddam.in`, `https://bhoothaddam-website.onrender.com` |
 
 Render service settings: **Web Service**, repo `nishanth162-del/bhoothaddam-website`, branch `main`, root directory = repo root,
@@ -64,7 +67,7 @@ Clean up: `delete from waitlist_signups where whatsapp = '+919999900001';`
 Also submit one signup through the live site (bhoothaddam.in → Courses → waitlist) and confirm it the same way.
 
 ## Then delete the old workaround
-Only after the checks above pass: delete the 5-minute cron that polled `/pending`, and remove the now-unused `WAITLIST_TOKEN` env var. The JSON-file store goes away with the old `server.js`. Do not keep the polling sync.
+Only after the checks above pass: delete the 5-minute cron that polled `/pending`. Keep the `WAITLIST_TOKEN` env var — it now guards `GET /signups`. The JSON-file store goes away with the old `server.js`. Do not keep the polling sync.
 
 ## Behaviour notes
 - **Duplicate check is the database's.** The insert uses `ON CONFLICT (whatsapp) DO NOTHING`, so "already on the list" is decided atomically by Postgres (no race between two quick submissions).
