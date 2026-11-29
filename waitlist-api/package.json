@@ -1,1 +1,19 @@
-{"dependencies":{"cors":"^2.8.5","express":"^4.21.2","pg":"^8.13.1"},"engines":{"node":">=18"},"name":"bhoothaddam-waitlist-api","private":true,"scripts":{"start":"node server.js","test":"node --test test/waitlist.test.js"},"type":"module","version":"1.0.0"}
+{
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "google-auth-library": "^9.15.1",
+    "pg": "^8.13.1"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "name": "bhoothaddam-waitlist-api",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/waitlist.test.js test/accounts.test.js"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

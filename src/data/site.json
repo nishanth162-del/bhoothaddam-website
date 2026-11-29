@@ -6,6 +6,8 @@
   "youtubeSubscribe": "https://www.youtube.com/@bhoothaddam-3d?sub_confirmation=1",
   "formEndpoint": "https://formspree.io/f/YOUR_FORM_ID",
   "waitlistApi": "https://bhoothaddam-waitlist-api.onrender.com",
+  "accountsOpen": true,
+  "googleClientId": "701585205776-nvmhmlev5ed9o9nctocdnsmq1pgtb8r4.apps.googleusercontent.com",
   "stats": {
     "asOf": "2026-11-29",
     "instagramFollowers": 25761,

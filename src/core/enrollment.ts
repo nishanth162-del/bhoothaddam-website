@@ -2,6 +2,7 @@
 // Today's provider is a WAITLIST mock: it never takes money and never unlocks anything.
 import { useCallback, useEffect, useState } from 'react';
 import { site } from '../lib';
+import { auth, api } from './auth';
 
 export type EnrollmentState = 'not_enrolled' | 'waitlisted' | 'payment_pending' | 'payment_failed' | 'enrolled';
 export type EnrollInput = { productId: string; name: string; whatsapp: string };
@@ -27,7 +28,11 @@ const read = (k: string) => { try { return sessionStorage.getItem(k) ?? localSto
 function createWaitlistMock(): EnrollmentProvider {
   const getState = async (courseId: string): Promise<EnrollmentState> => {
     const pv = read(PV(courseId)); if (pv) return pv as EnrollmentState;
-    return read(WL(courseId)) ? 'waitlisted' : 'not_enrolled';
+    const local: EnrollmentState = read(WL(courseId)) ? 'waitlisted' : 'not_enrolled';
+    if (auth.live && auth.getUser()) { // signed in: the server's answer wins (it also knows waitlist signups from other devices)
+      try { const r = await api<{ state: EnrollmentState }>(`/enrollment/${encodeURIComponent(courseId)}`); if (r.status === 200 && r.json?.state) return r.json.state === 'not_enrolled' ? local : r.json.state; } catch { /* fall back */ }
+    }
+    return local;
   };
   return {
     getState, confirm: getState,
@@ -35,7 +40,7 @@ function createWaitlistMock(): EnrollmentProvider {
       if (name.trim().length < 2) return { ok: false, reason: 'invalid_name' };
       if (!validateWhatsapp(whatsapp)) return { ok: false, reason: 'invalid_whatsapp' };
       let via: 'form' | 'email' = 'form';
-      try { // Save the signup to our waitlist API (it lands in the Course Waitlist Sheet).
+      try { // Save the signup to our waitlist API (it lands in the waitlist_signups table).
         const ctl = new AbortController();
         const t = setTimeout(() => ctl.abort(), 15000);
         const r = await fetch(site.waitlistApi + '/waitlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, whatsapp, product: productId }), signal: ctl.signal });
@@ -46,6 +51,8 @@ function createWaitlistMock(): EnrollmentProvider {
         const body = `Waitlist: ${productId}\nName: ${name}\nWhatsApp: ${whatsapp}`;
         location.href = `mailto:${site.email}?subject=${encodeURIComponent('Waitlist: ' + productId)}&body=${encodeURIComponent(body)}`; via = 'email';
       }
+      const u = auth.getUser(); // signed in without a number yet → save it on the account, so the signup links to it
+      if (auth.live && u && !u.whatsapp) void auth.updateProfile({ whatsapp });
       try { localStorage.setItem(WL(productId === 'course' || productId === 'bundle' ? 'c1' : productId), '1'); } catch { /* ignore */ }
       window.dispatchEvent(new Event('bh-enroll'));
       return { ok: true, state: 'waitlisted', via };

@@ -78,3 +78,33 @@ Only after the checks above pass: delete the 5-minute cron that polled `/pending
 - Row-level security is enabled with no policies so Supabase's public API can't read or write the table; the backend's connection string is unaffected.
 - **No CAPTCHA** for now. Follow-up if spam gets through: add Cloudflare Turnstile and verify the token in `handler.js` before the insert.
 - Logs show the product and a masked number (last 4 digits), never names.
+
+## Accounts (Phase 1) — `/api/*`
+Real sign-in for the course pages: **email code** (6 digits, 10 min, 5 tries, emailed via Resend) and **Google**. The session is a random token in an `HttpOnly; Secure` cookie (`bh_session`, 30 days); only its SHA-256 hash is in the database. The `/waitlist` and `/signups` endpoints are unchanged.
+
+| Endpoint | What |
+|---|---|
+| `POST /api/auth/email/start` `{email}` | Emails a code. Same answer whether or not the account exists. 5/hour per email, 20/15 min per IP |
+| `POST /api/auth/email/verify` `{email, code, name?}` | Checks the code → creates/finds the user → sets the cookie |
+| `POST /api/auth/google` `{credential}` | Verifies Google's ID token server-side → same as above. Links to an existing account with the same (verified) email |
+| `GET /api/me` · `PATCH /api/me` `{name?, whatsapp?}` | Who am I / edit profile. Adding the WhatsApp number links an earlier waitlist signup |
+| `POST /api/auth/signout` | Revokes the session, clears the cookie |
+| `GET /api/enrollment/:courseId` | `c1` or `one-on-one` → `waitlisted` / `not_enrolled` (payments add the rest later) |
+
+Guards: every POST/PATCH must come from an allowed origin as JSON (CSRF), CORS with credentials only for allowed origins, `Cache-Control: no-store`.
+Files: `accounts/handlers.js` (logic), `accounts/store.js` (all SQL), `accounts/providers.js` (Resend + Google), `accounts/routes.js` (Express + cookie), `migrations/002_accounts.sql`, `test/accounts.test.js`.
+
+### Env vars (all optional — a missing one turns that sign-in method off with a 503, nothing crashes)
+| Var | For |
+|---|---|
+| `RESEND_API_KEY`, `MAIL_FROM` | Email codes. `MAIL_FROM` like `Bhoothaddam <login@bhoothaddam.in>` (domain verified in Resend) |
+| `GOOGLE_CLIENT_ID` | Google sign-in. Same value goes in `src/data/site.json → googleClientId` (it is public) |
+| `COOKIE_SAMESITE` | `None` (default, API on onrender.com) → set `Lax` once the API is on `api.bhoothaddam.in` |
+
+### Turning accounts on (in this order)
+1. Run `migrations/002_accounts.sql` in the Supabase SQL editor.
+2. Add `api.bhoothaddam.in` as a custom domain on the Render waitlist service (one CNAME at your DNS), then set `waitlistApi` in `site.json` to `https://api.bhoothaddam.in` and `COOKIE_SAMESITE=Lax`. Without this, Safari/iPhone drop the login cookie.
+3. Set the Resend and/or Google env vars on Render.
+4. Set `accountsOpen: true` in `site.json` and push. Until then the live site behaves exactly as before (preview mock).
+
+Local check: `VITE_API_URL=http://localhost:3001 VITE_ACCOUNTS_OPEN=1 npm run dev` against a local API.

@@ -1,7 +1,7 @@
 import './app.css';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLang, usePath, site, Lens } from '../lib';
-import { useAuth, previewEnabled } from '../core/auth';
+import { useAuth, previewEnabled, type AuthError } from '../core/auth';
 import { enrollment, useEnrollment, setPreviewState, type EnrollmentState } from '../core/enrollment';
 import { courses, products, getCourse, getProduct, findLesson, money, priceOf, lp, stateKeyFor, type Product } from '../core/courses';
 import LessonPlayer from './LessonPlayer';
@@ -161,8 +161,84 @@ function LessonPage({ id }: { id: string }) {
 }
 
 /* ---------- Account ---------- */
+type GsiWindow = Window & { google?: { accounts: { id: { initialize(o: { client_id: string; callback: (r: { credential: string }) => void }): void; renderButton(el: HTMLElement, o: Record<string, unknown>): void } } } };
+/** Google's own "Sign in with Google" button. Loaded only on /account, only when googleClientId is set. */
+function GoogleButton({ onCredential }: { onCredential: (c: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!site.googleClientId) return;
+    const w = window as GsiWindow;
+    const draw = () => { if (!w.google || !box.current) return; w.google.accounts.id.initialize({ client_id: site.googleClientId, callback: (r) => onCredential(r.credential) }); w.google.accounts.id.renderButton(box.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with' }); };
+    if (w.google) { draw(); return; }
+    let sc = document.querySelector<HTMLScriptElement>('script[data-gsi]');
+    if (!sc) { sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.dataset.gsi = '1'; document.head.appendChild(sc); }
+    sc.addEventListener('load', draw); return () => sc?.removeEventListener('load', draw);
+  }, [onCredential]);
+  return site.googleClientId ? <div ref={box} className="gsi" /> : null;
+}
+
+function SignInLive() {
+  const { t } = useLang(); const { startEmail, verifyEmail, signInWithGoogle } = useAuth();
+  const [email, setEmail] = useState(''); const [step, setStep] = useState<'email' | 'code'>('email');
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const why = (r: AuthError) => r === 'invalid' ? t('సరైన వివరాలు ఇవ్వండి.', 'Please check what you typed.')
+    : r === 'wrong_code' ? t('కోడ్ సరిగ్గా లేదు. ఇమెయిల్ చూసి మళ్లీ ప్రయత్నించండి.', 'That code is not right. Check the email and try again.')
+    : r === 'expired' ? t('కోడ్ గడువు అయిపోయింది. కొత్తది తీసుకోండి.', 'That code has expired. Ask for a new one.')
+    : r === 'rate_limited' ? t('చాలా సార్లు ప్రయత్నించారు. కాసేపు ఆగి మళ్లీ ప్రయత్నించండి.', 'Too many tries. Please wait a bit and try again.')
+    : r === 'unavailable' ? t('ఈ సైన్-ఇన్ ఇంకా అందుబాటులో లేదు.', 'This sign-in is not available yet.')
+    : t('కనెక్ట్ కాలేదు. మళ్లీ ప్రయత్నించండి.', 'Could not connect. Please try again.');
+  const send = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const v = String(new FormData(e.currentTarget).get('email') || '').trim();
+    setBusy(true); setErr(''); const r = await startEmail(v); setBusy(false);
+    if (r.ok) { setEmail(v); setStep('code'); } else setErr(why(r.reason));
+  };
+  const check = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const fd = new FormData(e.currentTarget);
+    setBusy(true); setErr(''); const r = await verifyEmail(email, String(fd.get('code') || ''), String(fd.get('name') || '') || undefined); setBusy(false);
+    if (!r.ok) setErr(why(r.reason));
+  };
+  const google = useCallback(async (c: string) => { setErr(''); const r = await signInWithGoogle(c); if (!r.ok) setErr(why(r.reason)); }, [signInWithGoogle]);
+  return (
+    <div className="form nbf">
+      <GoogleButton onCredential={google} />
+      {step === 'email' ? (
+        <form onSubmit={send} className="form">
+          <label>Email<input className="field" name="email" type="email" required autoComplete="email" defaultValue={email} /></label>
+          <button className="btn primary" disabled={busy}>{busy ? t('పంపుతున్నాం…', 'Sending…') : t('కోడ్ పంపండి', 'Email me a code')}</button>
+        </form>
+      ) : (
+        <form onSubmit={check} className="form">
+          <p className="muted">{t(`${email} కి 6 అంకెల కోడ్ పంపాం. 10 నిమిషాలు పనిచేస్తుంది.`, `We sent a 6-digit code to ${email}. It works for 10 minutes.`)}</p>
+          <label>{t('కోడ్', 'Code')}<input className="field" name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} /></label>
+          <label>{t('మీ పేరు (కొత్త అకౌంట్ అయితే)', 'Your name (for a new account)')}<input className="field" name="name" autoComplete="name" maxLength={100} /></label>
+          <button className="btn primary" disabled={busy}>{busy ? t('చూస్తున్నాం…', 'Checking…') : t('సైన్ ఇన్', 'Sign in')}</button>
+          <button type="button" className="btn ghost" onClick={() => { setStep('email'); setErr(''); }}>{t('వేరే ఇమెయిల్ / కొత్త కోడ్', 'Different email / new code')}</button>
+        </form>
+      )}
+      {err && <p className="err">{err}</p>}
+    </div>
+  );
+}
+
+function Profile() {
+  const { t } = useLang(); const { user, updateProfile } = useAuth(); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
+  if (!user) return null;
+  const save = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const fd = new FormData(e.currentTarget); const name = String(fd.get('name') || '').trim(); const whatsapp = String(fd.get('whatsapp') || '').trim();
+    setBusy(true); const r = await updateProfile({ ...(name && name !== user.name ? { name } : {}), ...(whatsapp && whatsapp !== user.whatsapp ? { whatsapp } : {}) }); setBusy(false);
+    setNote(r.ok ? t('సేవ్ అయింది ✓', 'Saved ✓') : r.reason === 'invalid' ? t('పేరు, సరైన WhatsApp నంబర్ ఇవ్వండి.', 'Enter your name and a valid WhatsApp number.') : t('సేవ్ కాలేదు. మళ్లీ ప్రయత్నించండి.', 'Could not save. Please try again.'));
+  };
+  return (
+    <form onSubmit={save} className="form nbf">
+      <label>{t('పేరు', 'Name')}<input className="field" name="name" defaultValue={user.name} autoComplete="name" maxLength={100} /></label>
+      <label>{t('WhatsApp నంబర్ (వెయిట్‌లిస్ట్‌లో ఇచ్చినది)', 'WhatsApp number (the one you gave the waitlist)')}<input className="field" name="whatsapp" defaultValue={user.whatsapp} inputMode="tel" autoComplete="tel" placeholder="+91…" maxLength={20} /></label>
+      <button className="btn ghost" disabled={busy}>{t('సేవ్ చేయండి', 'Save')}</button>{note && <p className="muted">{note}</p>}
+    </form>
+  );
+}
+
 function Account() {
-  const { t, lang } = useLang(); const { user, signIn, signOut } = useAuth(); useTitle(t('అకౌంట్', 'Account'));
+  const { t, lang } = useLang(); const { user, loading, live, signIn, signOut } = useAuth(); useTitle(t('అకౌంట్', 'Account'));
   const { state } = useEnrollment('c1'); const [err, setErr] = useState(''); const [note, setNote] = useState('');
   const doSignIn = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const fd = new FormData(e.currentTarget);
@@ -178,7 +254,7 @@ function Account() {
   return (
     <Page><div className="narrow">
       <h1 className="h1s">{t('మీ అకౌంట్', 'Your account')}</h1>
-      {!user ? (
+      {loading ? <p className="muted">{t('చూస్తున్నాం…', 'Checking…')}</p> : !user ? (live ? <SignInLive /> : (
         <form onSubmit={doSignIn} className="form nbf">
           <p className="muted">{t('అకౌంట్లు కోర్సు తెరిచినప్పుడు మొదలవుతాయి. అప్పటివరకు వెయిట్‌లిస్ట్‌లో చేరండి.', 'Accounts open when the course launches. Until then, join the waitlist.')}</p>
           <label>{t('పేరు', 'Name')}<input className="field" name="name" autoComplete="name" /></label>
@@ -186,9 +262,10 @@ function Account() {
           <button className="btn primary">{t('సైన్ ఇన్', 'Sign in')}</button>{err && <p className="err">{err}</p>}
           <Link to="/checkout/make-3d-explainers" className="btn ghost">{t('వెయిట్‌లిస్ట్‌లో చేరండి', 'Join the waitlist')}</Link>
         </form>
-      ) : (
-        <div className="panel"><p>{t('హాయ్', 'Hi')} <b>{user.name}</b> <span className="muted">({user.email})</span></p>
+      )) : (
+        <div className="panel"><p>{t('హాయ్', 'Hi')} <b>{user.name || user.email}</b> <span className="muted">({user.email})</span></p>
           <p className="muted">{lp(lang, { en: course.title.en, te: course.title.te })}: <b>{state.replace('_', ' ')}</b></p>
+          {live && <Profile />}
           <div className="row"><Link to={`/course/${course.slug}`} className="btn ghost">{t('కోర్సు', 'Course')}</Link><button className="btn ghost" onClick={() => void signOut()}>{t('సైన్ అవుట్', 'Sign out')}</button></div></div>
       )}
       <h2 id="restore">{t('యాక్సెస్ రీస్టోర్', 'Restore access')}</h2>

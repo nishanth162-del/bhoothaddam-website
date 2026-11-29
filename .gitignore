@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+# ^ .env holds secrets (DATABASE_URL etc.) — never commit it. Use .env.local (ignored above) for local secrets.
 
 # Editor directories and files
 .vscode/*

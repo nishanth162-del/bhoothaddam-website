@@ -3,6 +3,7 @@ import cors from 'cors';
 import pg from 'pg';
 import { handleSignup, handleListSignups } from './handler.js';
 import { createRateLimiter } from './lib.js';
+import { accountsRouter } from './accounts/routes.js';
 
 const stamp = () => new Date().toISOString();
 const log = { info: (m) => console.log(`${stamp()} INFO  ${m}`), warn: (m) => console.warn(`${stamp()} WARN  ${m}`), error: (m) => console.error(`${stamp()} ERROR ${m}`) };
@@ -26,6 +27,8 @@ const allowed = new Set(['https://bhoothaddam.in', 'https://www.bhoothaddam.in',
 const app = express();
 app.set('trust proxy', 1); // Render sits behind one proxy: req.ip is the real client IP
 app.disable('x-powered-by');
+// Accounts API (/api/*): its own CORS with credentials + CSRF guard, mounted before the waitlist CORS below.
+app.use('/api', express.json({ limit: '32kb' }), accountsRouter({ pool, allowed, log }));
 app.use(cors({ origin: (origin, cb) => cb(null, !origin || allowed.has(origin)), methods: ['GET', 'POST', 'OPTIONS'], allowedHeaders: ['Content-Type'], maxAge: 86400 }));
 app.use(express.json({ limit: '32kb' }));
 
