@@ -35,15 +35,16 @@ function createWaitlistMock(): EnrollmentProvider {
       if (name.trim().length < 2) return { ok: false, reason: 'invalid_name' };
       if (!validateWhatsapp(whatsapp)) return { ok: false, reason: 'invalid_whatsapp' };
       let via: 'form' | 'email' = 'form';
-      if (site.formEndpoint.includes('YOUR_FORM_ID')) { // form backend not configured yet → open the visitor's email app
+      try { // Save the signup to our waitlist API (it lands in the Course Waitlist Sheet).
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 15000);
+        const r = await fetch(site.waitlistApi + '/waitlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, whatsapp, product: productId }), signal: ctl.signal });
+        clearTimeout(t);
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j?.ok) throw new Error('api');
+      } catch { // API unreachable (e.g. service waking up) → fall back to email so the signup is not lost.
         const body = `Waitlist: ${productId}\nName: ${name}\nWhatsApp: ${whatsapp}`;
         location.href = `mailto:${site.email}?subject=${encodeURIComponent('Waitlist: ' + productId)}&body=${encodeURIComponent(body)}`; via = 'email';
-      } else {
-        try {
-          const fd = new FormData(); fd.set('type', 'course-waitlist'); fd.set('product', productId); fd.set('name', name); fd.set('whatsapp', whatsapp);
-          const r = await fetch(site.formEndpoint, { method: 'POST', body: fd, headers: { Accept: 'application/json' } });
-          if (!r.ok) return { ok: false, reason: 'network' };
-        } catch { return { ok: false, reason: 'network' }; }
       }
       try { localStorage.setItem(WL(productId === 'course' || productId === 'bundle' ? 'c1' : productId), '1'); } catch { /* ignore */ }
       window.dispatchEvent(new Event('bh-enroll'));
