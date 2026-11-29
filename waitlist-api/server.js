@@ -1,103 +1,51 @@
-// Bhoothaddam waitlist API — collects course waitlist signups from the static
-// site and holds them in a local JSON file until the sync job copies them into
-// the Course Waitlist Google Sheet. No database, no Google login needed here;
-// the sheet write happens from the sync job (which owns the Sheets credential).
-const express = require('express');
-const fs = require('fs');
-const path = require('path');
+import express from 'express';
+import cors from 'cors';
+import pg from 'pg';
+import { handleSignup } from './handler.js';
+import { createRateLimiter } from './lib.js';
+
+const stamp = () => new Date().toISOString();
+const log = { info: (m) => console.log(`${stamp()} INFO  ${m}`), warn: (m) => console.warn(`${stamp()} WARN  ${m}`), error: (m) => console.error(`${stamp()} ERROR ${m}`) };
+
+// Fail loudly: never run without the database.
+if (!process.env.DATABASE_URL) { log.error('DATABASE_URL is missing. Refusing to start.'); process.exit(1); }
+
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false },   // Supabase requires SSL
+  max: 5, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000,
+});
+pool.on('error', (e) => log.error(`idle database client error: ${e.message}`));
+
+const limiter = createRateLimiter({ max: 5, windowMs: 60 * 60 * 1000 });
+setInterval(() => limiter.prune(), 10 * 60 * 1000).unref();
+
+const allowed = new Set(['https://bhoothaddam.in', 'https://www.bhoothaddam.in', 'https://bhoothaddam-website.onrender.com',
+  ...(process.env.EXTRA_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)]);
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-const TOKEN = process.env.WAITLIST_TOKEN || '';
-const DATA_DIR = path.join(__dirname, 'data');
-const DATA_FILE = path.join(DATA_DIR, 'signups.json');
-const PRODUCTS = ['course', 'one-on-one', 'bundle'];
-// Render sits behind a proxy — trust it so req.ip is the real visitor IP.
-app.set('trust proxy', true);
-
-// --- Spam guards ---
-// Rate limit: max 5 signups per IP per hour (sliding window, in-memory).
-// Stops one source flooding the waitlist; a real visitor never hits it.
-const RATE_WINDOW_MS = 60 * 60 * 1000;
-const RATE_MAX = 5;
-const hitsByIp = new Map(); // ip -> [timestamps]
-function rateLimited(ip) {
-  const now = Date.now();
-  const list = (hitsByIp.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
-  if (list.length >= RATE_MAX) return true;
-  list.push(now);
-  hitsByIp.set(ip, list);
-  return false;
-}
-
+app.set('trust proxy', 1); // Render sits behind one proxy: req.ip is the real client IP
+app.disable('x-powered-by');
+app.use(cors({ origin: (origin, cb) => cb(null, !origin || allowed.has(origin)), methods: ['GET', 'POST', 'OPTIONS'], allowedHeaders: ['Content-Type'], maxAge: 86400 }));
 app.use(express.json({ limit: '32kb' }));
 
-// Public signup form: allow any origin (no cookies/auth involved).
-app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  if (req.method === 'OPTIONS') return res.sendStatus(204);
-  next();
+// Cheap health check (no database) — also used by the site to wake the free-tier service. ?deep=1 checks the database.
+app.get('/health', (_req, res) => res.json({ ok: true })); // path the previous API used — keeps an existing Render health check working
+app.get('/healthz', async (req, res) => {
+  if (!req.query.deep) return res.json({ ok: true });
+  try { await pool.query('select 1'); res.json({ ok: true, db: true }); } catch (e) { res.status(500).json({ ok: false, db: false }); }
 });
 
-function load() {
-  try {
-    return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-  } catch {
-    return [];
-  }
-}
-function save(list) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(DATA_FILE, JSON.stringify(list, null, 2));
-}
-
-const cleanPhone = (v) => String(v || '').replace(/[\s-]/g, '');
-const validPhone = (v) => /^\+?\d{10,15}$/.test(cleanPhone(v));
-
-app.get('/health', (_req, res) => res.json({ ok: true }));
-
-// Visitor signup from the site.
-app.post('/waitlist', (req, res) => {
-  const name = String(req.body?.name || '').trim();
-  const whatsapp = String(req.body?.whatsapp || '').trim();
-  const product = String(req.body?.product || '').trim();
-  if (name.length < 2 || name.length > 100) return res.status(400).json({ ok: false, error: 'invalid_name' });
-  if (!validPhone(whatsapp)) return res.status(400).json({ ok: false, error: 'invalid_whatsapp' });
-  if (!PRODUCTS.includes(product)) return res.status(400).json({ ok: false, error: 'invalid_product' });
-  if (rateLimited(req.ip)) return res.status(429).json({ ok: false, error: 'rate_limited' });
-  const list = load();
-  if (list.length > 500) return res.status(503).json({ ok: false, error: 'busy' });
-  // Same number already waiting → don't store a duplicate; still say ok
-  // so a real visitor re-submitting just sees "you're on the waitlist".
-  if (list.some((s) => s.whatsapp === cleanPhone(whatsapp))) return res.json({ ok: true, duplicate: true });
-  const item = {
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-    ts: new Date().toISOString(),
-    name,
-    whatsapp: cleanPhone(whatsapp),
-    product,
-  };
-  list.push(item);
-  save(list);
-  res.json({ ok: true });
+app.post('/waitlist', async (req, res) => {
+  const out = await handleSignup({ body: req.body, ip: req.ip }, { pool, limiter, log });
+  res.status(out.status).json(out.json);
 });
 
-// Sync job only: list pending signups. Token-gated.
-app.get('/pending', (req, res) => {
-  if (!TOKEN || req.query.token !== TOKEN) return res.status(401).json({ ok: false, error: 'unauthorized' });
-  res.json({ signups: load() });
+app.use((err, req, res, _next) => { // body-parser errors etc.
+  if (err.type === 'entity.too.large') return res.status(413).json({ ok: false, error: 'request too large' });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ ok: false, error: 'invalid JSON' });
+  log.error(`unhandled: ${err.stack || err.message}`); res.status(500).json({ ok: false, error: 'server error' });
 });
 
-// Sync job only: drop signups already copied into the Sheet.
-app.post('/ack', (req, res) => {
-  if (!TOKEN || req.body?.token !== TOKEN) return res.status(401).json({ ok: false, error: 'unauthorized' });
-  const ids = new Set(Array.isArray(req.body?.ids) ? req.body.ids : []);
-  const before = load();
-  const after = before.filter((s) => !ids.has(s.id));
-  save(after);
-  res.json({ ok: true, removed: before.length - after.length });
-});
-
-app.listen(PORT, () => console.log('waitlist api listening on ' + PORT));
+const port = Number(process.env.PORT) || 3000;
+app.listen(port, () => log.info(`waitlist-api listening on :${port}`));

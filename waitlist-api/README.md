@@ -1,0 +1,77 @@
+# waitlist-api
+
+One request in → one row in the **database**. That's it — no Sheet, no polling, no intermediate file.
+
+```
+bhoothaddam.in (checkout form)
+   │  POST https://<your-waitlist-api>.onrender.com/waitlist   {name, whatsapp, product}
+   ▼
+waitlist-api (Node/Express on Render)
+   1. validate (400) → rate limit 5/IP/hour (429)
+   2. INSERT into Supabase Postgres `waitlist_signups`   ← if this fails: 500
+   3. already there? → {ok:true, duplicate:true}, nothing inserted twice
+```
+If the API is unreachable or errors, the site falls back to opening the visitor's email app (to contact@bhoothaddam.in, pre-filled), so no signup is lost.
+
+## Viewing signups
+Signups live in Supabase, not a Sheet. Open the Supabase dashboard → Table Editor → `waitlist_signups` to see them. To export: Table Editor → Export as CSV. No Google Sheets API, no service account, no extra setup.
+
+## Files
+| File | What |
+|---|---|
+| `server.js` | Express wiring: CORS, JSON limit 32kb, `trust proxy`, `/waitlist`, `/health`, `/healthz` |
+| `handler.js` | The whole signup flow (framework-free, unit-tested) |
+| `lib.js` | Validation, product labels, rate limiter |
+| `migrations/001_waitlist_signups.sql` | Creates the table |
+| `test/waitlist.test.js` | 7 tests (`npm test --prefix waitlist-api`) |
+
+## Env vars (set on the Render **waitlist-api** service)
+| Var | Required | Notes |
+|---|---|---|
+| `DATABASE_URL` | **yes** | Supabase Postgres connection string. Service exits at startup if missing. |
+| `EXTRA_ORIGINS` | no | Extra allowed origins, comma-separated. Already allowed: `https://bhoothaddam.in`, `https://www.bhoothaddam.in`, `https://bhoothaddam-website.onrender.com` |
+
+Render service settings: **Web Service**, repo `nishanth162-del/bhoothaddam-website`, branch `main`, root directory = repo root,
+Build `npm install --prefix waitlist-api`, Start `node waitlist-api/server.js`, Health check path `/healthz`, free plan.
+Commit `waitlist-api/package-lock.json` after the first install.
+
+## Owner setup steps
+1. **Supabase (you do this yourself; nobody else can).** Sign up on supabase.com with your email and create a free project. In the Supabase SQL editor, run `waitlist-api/migrations/001_waitlist_signups.sql` to create the `waitlist_signups` table. Copy the Postgres connection string into Render as `DATABASE_URL` on the waitlist-api service.
+   Use the **Session pooler** string (Project → Connect). The "direct" string is IPv6-only on Supabase's free tier and Render may not reach it.
+   *Stopgap only, if you don't want a Supabase account:* Render's own PostgreSQL works with this code unchanged (set `DATABASE_URL` to its connection string). **Render's FREE Postgres deletes itself after 90 days**, so use it only to get started; production needs Supabase or Render's paid Postgres.
+2. Add `DATABASE_URL` to the **existing** Render waitlist service (keep its URL, so `site.json` needs no change).
+
+Nobody needs your Google password, and nothing here logs into your Google account — there is no Google integration at all.
+
+## Deploy order (this replaces a LIVE service — order matters)
+The site already points at the existing waitlist service (`site.waitlistApi`), and it runs `node waitlist-api/server.js`. The new `server.js` **exits at startup if `DATABASE_URL` is missing**, so do not push it before the env var exists.
+1. Do the owner setup first (add `DATABASE_URL` to the existing Render waitlist service).
+2. **Drain the old store.** Signups sitting in the old JSON file are lost on redeploy. Open `<old-api>/pending?token=<WAITLIST_TOKEN>`; for any rows listed, add them to the database by hand (or let the old cron finish copying them into the Sheet first, then check `/pending` is empty).
+3. Merge/push to `main`. Render redeploys the service with the new code. The old `/pending` and `/ack` endpoints are gone, so the old cron will start failing — that's expected.
+4. Run the checks below, **then delete the cron**.
+
+## Verify end to end (do this once after deploy)
+```bash
+API=https://<your-waitlist-api>.onrender.com
+curl $API/healthz?deep=1            # → {"ok":true,"db":true}
+curl -X POST $API/waitlist -H 'Content-Type: application/json' \
+  -d '{"name":"ZZ Test","whatsapp":"+919999900001","product":"course"}'     # → {"ok":true}
+curl -X POST $API/waitlist -H 'Content-Type: application/json' \
+  -d '{"name":"ZZ Test","whatsapp":"+919999900001","product":"course"}'     # → {"ok":true,"duplicate":true}
+```
+Then check: one row (not two) in Supabase Table Editor → `waitlist_signups`.
+Clean up: `delete from waitlist_signups where whatsapp = '+919999900001';`
+Also submit one signup through the live site (bhoothaddam.in → Courses → waitlist) and confirm it the same way.
+
+## Then delete the old workaround
+Only after the checks above pass: delete the 5-minute cron that polled `/pending`, and remove the now-unused `WAITLIST_TOKEN` env var. The JSON-file store goes away with the old `server.js`. Do not keep the polling sync.
+
+## Behaviour notes
+- **Duplicate check is the database's.** The insert uses `ON CONFLICT (whatsapp) DO NOTHING`, so "already on the list" is decided atomically by Postgres (no race between two quick submissions).
+- **Numbers are compared after stripping spaces/dashes.** `+91 98765-43210` and `+919876543210` are the same; `9876543210` and `+919876543210` are not. Normalising country codes can come later.
+- **Rate limit is in memory** (5/IP/hour, sliding window, real IP via `trust proxy`). It resets when the free-tier service sleeps or restarts. Fine for now; move it to the database if abuse appears.
+- **Cold starts:** the free tier sleeps after ~15 min idle. The site waits up to 15 s for the API, then uses the email fallback. If a slow request still lands, the duplicate check keeps it from being stored twice. Optional improvement: a `GET {waitlistApi}/healthz` ping when the checkout page opens would wake the service early.
+- **Supabase free projects pause after about a week of no activity.** A signup arriving then fails with a 500 and visitors fall back to email. Un-pause from the dashboard (or keep a weekly ping on `/healthz?deep=1`).
+- Row-level security is enabled with no policies so Supabase's public API can't read or write the table; the backend's connection string is unaffected.
+- **No CAPTCHA** for now. Follow-up if spam gets through: add Cloudflare Turnstile and verify the token in `handler.js` before the insert.
+- Logs show the product and a masked number (last 4 digits), never names.
