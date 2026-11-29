@@ -57,4 +57,23 @@ export const Lens = ({ size = 28 }: { size?: number }) => (
 );
 
 /** Course app routes are client-rendered and code-split (src/app). Everything else is the static public site. */
-export const isAppPath = (p: string) => /^\/(courses|course|lesson|checkout|account)(\/|$)/.test(p);
+export const isAppPath = (p: string) => /^\/(courses|course|lesson|checkout|account|login|admin)(\/|$)/.test(p);
+
+/**
+ * Signed-in HINT for the header (first name only, in localStorage). Not security: the real check is the
+ * API session cookie. It lets the header show "Sign in" vs the person's initial without loading the auth code
+ * or waking the API on every public page. Written by src/core/auth.ts after each "who am I" check.
+ */
+export const ME_KEY = 'bh-me';
+export function readMe(): { name: string } | null {
+  try { const v = localStorage.getItem(ME_KEY); return v ? (JSON.parse(v) as { name: string }) : null; } catch { return null; }
+}
+export function useMe() {
+  const [me, setMe] = useState(readMe);
+  useEffect(() => {
+    const f = () => setMe(readMe());
+    addEventListener('bh-auth', f); addEventListener('storage', f);
+    return () => { removeEventListener('bh-auth', f); removeEventListener('storage', f); };
+  }, []);
+  return me;
+}

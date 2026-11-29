@@ -1,0 +1,4 @@
+{
+  "_note": "Lesson id (from src/data/courses.json) -> Bunny Stream video GUID. Empty until lessons are recorded and uploaded. A lesson with no video shows as coming soon.",
+  "videos": {}
+}

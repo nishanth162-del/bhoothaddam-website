@@ -3,9 +3,9 @@
 //    Used when site.json → accountsOpen is true.
 //  - MOCK (preview only, no network): used while accountsOpen is false, so the live site behaves as before.
 import { useSyncExternalStore } from 'react';
-import { site } from '../lib';
+import { site, ME_KEY } from '../lib';
 
-export type User = { id: string; name: string; email: string; whatsapp?: string; google?: boolean };
+export type User = { id: string; name: string; email: string; whatsapp?: string; google?: boolean; admin?: boolean };
 export type SignInInput = { name: string; email: string };
 export type AuthError = 'coming_soon' | 'invalid' | 'expired' | 'wrong_code' | 'rate_limited' | 'network' | 'unavailable';
 export type SignInResult = { ok: true; user: User } | { ok: false; reason: AuthError; message?: string };
@@ -78,8 +78,15 @@ const reasonFor = (status: number, error = ''): AuthError =>
   status === 429 ? 'rate_limited' : status === 503 ? 'unavailable' : status === 400 ? 'invalid'
     : status === 401 ? (/expired|already used|new code/i.test(error) ? 'expired' : 'wrong_code') : 'network';
 
+/** Header hint: first name only. Removed on sign-out or when the session check says signed out. */
+function writeHint(u: User | null) {
+  try { if (u) localStorage.setItem(ME_KEY, JSON.stringify({ name: (u.name || u.email).split(/[\s@]/)[0].slice(0, 20) })); else localStorage.removeItem(ME_KEY); } catch { /* ignore */ }
+  window.dispatchEvent(new Event('bh-auth'));
+}
+
 function createApiProvider(): AuthProvider {
   const s = store(); s.set(null, true);
+  s.subscribe(() => { if (!s.loading) writeHint(s.user); });
   const signedIn = (status: number, json: { user?: User; error?: string } | null): SignInResult => {
     if (status === 200 && json?.user) { s.set(json.user); window.dispatchEvent(new Event('bh-enroll')); return { ok: true, user: json.user }; }
     return { ok: false, reason: reasonFor(status, json?.error), message: json?.error };

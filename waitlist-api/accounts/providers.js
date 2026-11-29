@@ -1,5 +1,6 @@
 // Outside services used by sign-in. Each one reports `ready: false` when its env vars are missing,
 // and the matching endpoint answers 503 "not available yet" instead of crashing the whole service.
+import crypto from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 
 /** Sends login codes through Resend (resend.com). Env: RESEND_API_KEY, MAIL_FROM (e.g. "Bhoothaddam <login@bhoothaddam.in>"). */
@@ -27,6 +28,22 @@ export function createGoogleVerifier({ clientId = process.env.GOOGLE_CLIENT_ID }
     async verify(idToken) {
       const ticket = await client.verifyIdToken({ idToken, audience: clientId });
       return ticket.getPayload();
+    },
+  };
+}
+
+/**
+ * Bunny Stream signed embeds (bunny.net → Stream → library → Security → enable "Embed view token authentication").
+ * token = hex(SHA256(tokenKey + videoId + expires)), expires in UNIX seconds — per Bunny's embed-token docs.
+ * Env: BUNNY_LIBRARY_ID, BUNNY_TOKEN_KEY (the library's "Token authentication key", NOT its API key).
+ */
+export function createBunnyEmbed({ libraryId = process.env.BUNNY_LIBRARY_ID, key = process.env.BUNNY_TOKEN_KEY, ttlSec = 2 * 3600, now = () => Date.now() } = {}) {
+  return {
+    ready: !!(libraryId && key),
+    sign(videoId) {
+      const expires = Math.floor(now() / 1000) + ttlSec;
+      const token = crypto.createHash('sha256').update(`${key}${videoId}${expires}`).digest('hex');
+      return { url: `https://player.mediadelivery.net/embed/${encodeURIComponent(libraryId)}/${encodeURIComponent(videoId)}?token=${token}&expires=${expires}`, expiresAt: expires * 1000 };
     },
   };
 }

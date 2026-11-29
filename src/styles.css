@@ -172,3 +172,9 @@ main{counter-reset:sec}
 .fmt.polaroid:nth-child(odd){--rot:-1.3deg}.fmt.polaroid:nth-child(even){--rot:1deg;margin-top:12px}.fmt.polaroid:hover{transform:rotate(0) scale(1.02)}.fmt.polaroid::after{display:none}
 .nos .no{font-size:1.9rem;color:#f87171;display:inline-block;transform:rotate(-8deg);line-height:1;margin-right:4px}.nos li::before{content:none}.nos li{display:flex;align-items:center;gap:6px}
 .handles-row{margin:8px 0 20px;color:var(--muted)}
+
+/* Header account entry + login page */
+.signin-btn{display:inline-flex;align-items:center;font-weight:600;font-size:.9rem;color:var(--text);white-space:nowrap}.signin-btn:hover{border-color:var(--amber);color:var(--amber)}
+.me-btn{display:inline-flex;align-items:center;justify-content:center;padding:0;width:38px}.me-dot{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--amber);color:var(--on-amber);font-weight:700;font-size:.9rem}
+.login{text-align:center}.login .form{text-align:left}.login .gsi{display:flex;justify-content:center;min-height:44px}.login .optional{text-align:left;margin-top:28px}
+@media(max-width:1060px){.nav-soc{display:none}} /* room for the Sign in button; handles stay in the footer and hero */

@@ -110,7 +110,7 @@ export async function handleMe({ token }, deps) {
   try {
     const user = await currentUser(token, deps);
     if (!user) return bad('signed out', 401);
-    return { status: 200, json: { ok: true, user: publicUser(user) } };
+    return { status: 200, json: { ok: true, user: { ...publicUser(user), admin: !!deps.admins?.has(user.email) } } };
   } catch (e) { deps.log.error(`ME FAILED: ${e.message}`); return bad('server error', 500); }
 }
 
@@ -135,17 +135,18 @@ export async function handleSignOut({ token }, { store, log }) {
 }
 
 /** Which waitlist products unlock (as "waitlisted") which state key. Matches stateKeyFor() in src/core/courses.ts. */
-const WAITLIST_KEYS = { c1: ['course', 'bundle'], 'one-on-one': ['one-on-one', 'bundle'] };
+export const WAITLIST_KEYS = { c1: ['course', 'bundle'], 'one-on-one': ['one-on-one', 'bundle'] };
 
 /**
- * GET /api/enrollment/:courseId — the server-owned state. Phase 1 knows only the waitlist;
- * payments (a later phase) add `enrolled` / `payment_pending` / `payment_failed` from orders + entitlements.
+ * GET /api/enrollment/:courseId — the server-owned state: an active entitlement → `enrolled`, else the waitlist.
+ * Payments (a later phase) add `payment_pending` / `payment_failed` from orders.
  */
 export async function handleEnrollment({ token, courseId }, deps) {
   if (!Object.prototype.hasOwnProperty.call(WAITLIST_KEYS, courseId)) return bad('unknown course', 404);
   try {
     const user = await currentUser(token, deps);
     if (!user) return bad('signed out', 401);
+    if (await deps.store.hasEntitlement(user.id, courseId)) return { status: 200, json: { ok: true, state: 'enrolled' } };
     const products = await deps.store.waitlistProducts(user.whatsapp);
     const state = products.some((p) => WAITLIST_KEYS[courseId].includes(p)) ? 'waitlisted' : 'not_enrolled';
     return { status: 200, json: { ok: true, state } };

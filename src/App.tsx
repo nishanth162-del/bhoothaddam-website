@@ -1,9 +1,19 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { LangProvider, useLang, usePath, Link, Lens, site, videos, isAppPath } from './lib';
+import { LangProvider, useLang, usePath, Link, Lens, site, videos, isAppPath, useMe } from './lib';
 import { pop, boing, setSound, soundOn } from './sound';
 const loadCourses = () => import('./app/CourseApp'); // code-split: the public site never downloads this
 const CourseApp = lazy(loadCourses);
 import { Home, Videos, VideoPage, Suggest, About, Services, NotFound, Handles } from './pages';
+
+/** Header account entry: "Sign in" (→ /login) or the signed-in person's initial (→ /account). */
+function AccountButton() {
+  const { t } = useLang(); const me = useMe();
+  if (!site.accountsOpen) return null;
+  const warm = { onPointerEnter: () => void loadCourses(), onFocus: () => void loadCourses() };
+  return me
+    ? <Link to="/account" className="chip-btn me-btn" aria-label={t('మీ అకౌంట్', 'Your account')} title={me.name} {...warm}><span className="me-dot">{me.name.charAt(0).toUpperCase()}</span></Link>
+    : <Link to="/login" className="chip-btn signin-btn" {...warm}>{t('సైన్ ఇన్', 'Sign in')}</Link>;
+}
 
 function Header() {
   const { lang, setLang, t } = useLang();
@@ -29,6 +39,7 @@ function Header() {
           <span className="nav-soc"><Handles compact /></span>
         </nav>
         <div className="tools">
+          <AccountButton />
           <div className="lang-toggle" role="group" aria-label="Language">
             <button aria-pressed={lang === 'en'} onClick={() => setLang('en')} data-nosound>EN</button>
             <button aria-pressed={lang === 'te'} onClick={() => setLang('te')} data-nosound>తెలుగు</button>

@@ -51,6 +51,41 @@ export function createStore(pool) {
        where s.token_hash = $1 and s.revoked_at is null and s.expires_at > now()`, [tokenHash]),
     revokeSession: (tokenHash) => pool.query(`update sessions set revoked_at = now() where token_hash = $1 and revoked_at is null`, [tokenHash]),
 
+    /** Does this user have an active (not revoked) entitlement for the course? */
+    async hasEntitlement(userId, courseId) {
+      return !!(await one(`select 1 as ok from entitlements where user_id = $1 and course_id = $2 and revoked_at is null`, [userId, courseId]));
+    },
+
+    // ---- admin ----
+    findUserByEmail: (email) => one(`select ${USER_COLS} from users where email = $1`, [email]),
+    async adminSummary() {
+      return one(`select (select count(*)::int from waitlist_signups) as signups,
+        (select count(*)::int from users) as users,
+        (select count(*)::int from entitlements where revoked_at is null) as enrolled,
+        (select count(*)::int from waitlist_signups where created_at > now() - interval '7 days') as signups_7d`);
+    },
+    async listSignups(limit = 500) {
+      return (await pool.query(`select id, created_at, name, whatsapp, product, source from waitlist_signups order by created_at desc limit $1`, [limit])).rows;
+    },
+    /** Users, newest first, with the courses they're enrolled in. */
+    async listUsers(limit = 500) {
+      return (await pool.query(
+        `select u.id, u.created_at, u.last_login_at, u.email, u.name, u.whatsapp, (u.google_sub is not null) as google,
+           coalesce(array_agg(e.course_id order by e.course_id) filter (where e.id is not null), '{}') as courses
+         from users u left join entitlements e on e.user_id = u.id and e.revoked_at is null
+         group by u.id order by u.created_at desc limit $1`, [limit])).rows;
+    },
+    /** Manual grant. Idempotent: granting twice keeps one active row. */
+    async grantEntitlement({ userId, courseId, grantedBy, note }) {
+      return one(
+        `insert into entitlements (user_id, course_id, source, granted_by, note) values ($1, $2, 'manual', $3, $4)
+         on conflict (user_id, course_id) where revoked_at is null do nothing returning id`, [userId, courseId, grantedBy, note ?? null]);
+    },
+    /** Returns how many active grants were revoked (0 or 1). */
+    async revokeEntitlement({ userId, courseId }) {
+      return (await pool.query(`update entitlements set revoked_at = now() where user_id = $1 and course_id = $2 and revoked_at is null`, [userId, courseId])).rowCount;
+    },
+
     /** Products this WhatsApp number joined the waitlist for (links old signups to the new account). */
     async waitlistProducts(whatsapp) {
       if (!whatsapp) return [];

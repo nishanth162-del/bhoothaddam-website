@@ -2,7 +2,7 @@
 let n = 0; const id = () => `id${++n}`;
 
 export function createMemoryStore({ waitlist = {} } = {}) {
-  const codes = []; const users = []; const sessions = [];
+  const codes = []; const users = []; const sessions = []; const ents = [];
   const now = () => Date.now();
   return {
     _codes: codes, _users: users, _sessions: sessions,
@@ -34,5 +34,18 @@ export function createMemoryStore({ waitlist = {} } = {}) {
     },
     async revokeSession(tokenHash) { sessions.filter((s) => s.token_hash === tokenHash).forEach((s) => { s.revoked_at = now(); }); },
     async waitlistProducts(whatsapp) { return whatsapp && waitlist[whatsapp] ? [waitlist[whatsapp]] : []; },
+    _ents: ents,
+    async hasEntitlement(userId, courseId) { return ents.some((e) => e.user_id === userId && e.course_id === courseId && !e.revoked_at); },
+    async findUserByEmail(email) { const u = users.find((x) => x.email === email); return u ? { ...u } : null; },
+    async adminSummary() { return { signups: Object.keys(waitlist).length, users: users.length, enrolled: ents.filter((e) => !e.revoked_at).length, signups_7d: 0 }; },
+    async listSignups() { return Object.entries(waitlist).map(([whatsapp, product]) => ({ whatsapp, product })); },
+    async listUsers() { return users.map((u) => ({ ...u, courses: ents.filter((e) => e.user_id === u.id && !e.revoked_at).map((e) => e.course_id) })); },
+    async grantEntitlement({ userId, courseId, grantedBy }) {
+      if (ents.some((e) => e.user_id === userId && e.course_id === courseId && !e.revoked_at)) return null;
+      const row = { id: id(), user_id: userId, course_id: courseId, granted_by: grantedBy, revoked_at: null }; ents.push(row); return { id: row.id };
+    },
+    async revokeEntitlement({ userId, courseId }) {
+      const act = ents.filter((e) => e.user_id === userId && e.course_id === courseId && !e.revoked_at); act.forEach((e) => { e.revoked_at = now(); }); return act.length;
+    },
   };
 }

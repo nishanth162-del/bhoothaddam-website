@@ -2,7 +2,9 @@
 import express from 'express';
 import cors from 'cors';
 import { createStore } from './store.js';
-import { createMailer, createGoogleVerifier } from './providers.js';
+import { createMailer, createGoogleVerifier, createBunnyEmbed } from './providers.js';
+import { parseAdmins, handleAdminSummary, handleAdminSignups, handleAdminUsers, handleAdminAccess } from './admin.js';
+import { loadCatalog, loadVideos, handleLessonStream } from './lessons.js';
 import { createRateLimiter } from '../lib.js';
 import { SESSION_TTL_MS, handleEmailStart, handleEmailVerify, handleGoogle, handleMe, handleUpdateMe, handleSignOut, handleEnrollment } from './handlers.js';
 
@@ -30,11 +32,12 @@ export function sessionCookie(session, sameSite = process.env.COOKIE_SAMESITE ||
 export function accountsRouter({ pool, allowed, log, deps: override }) {
   const deps = override ?? {
     store: createStore(pool), mailer: createMailer(), google: createGoogleVerifier(), log,
+    admins: parseAdmins(), video: createBunnyEmbed(), catalog: loadCatalog(), videos: loadVideos(),
     limiters: { ip: createRateLimiter({ max: 20, windowMs: 15 * 60 * 1000 }), email: createRateLimiter({ max: 5, windowMs: 60 * 60 * 1000 }) },
   };
   if (!override) {
     setInterval(() => { deps.limiters.ip.prune(); deps.limiters.email.prune(); }, 10 * 60 * 1000).unref();
-    log.info(`accounts: email sign-in ${deps.mailer.ready ? 'ON' : 'OFF (no RESEND_API_KEY/MAIL_FROM)'}, Google sign-in ${deps.google.ready ? 'ON' : 'OFF (no GOOGLE_CLIENT_ID)'}`);
+    log.info(`accounts: email sign-in ${deps.mailer.ready ? 'ON' : 'OFF (no RESEND_API_KEY/MAIL_FROM)'}, Google sign-in ${deps.google.ready ? 'ON' : 'OFF (no GOOGLE_CLIENT_ID)'}, admins ${deps.admins.size}, lesson video ${deps.video.ready ? 'ON' : 'OFF (no BUNNY_LIBRARY_ID/BUNNY_TOKEN_KEY)'} (${Object.keys(deps.videos).length} mapped)`);
   }
 
   const r = express.Router();
@@ -58,5 +61,10 @@ export function accountsRouter({ pool, allowed, log, deps: override }) {
   r.get('/me', async (req, res) => send(res, await handleMe(ctx(req), deps)));
   r.patch('/me', async (req, res) => send(res, await handleUpdateMe(ctx(req), deps)));
   r.get('/enrollment/:courseId', async (req, res) => send(res, await handleEnrollment({ ...ctx(req), courseId: req.params.courseId }, deps)));
+  r.post('/lessons/:id/stream', async (req, res) => send(res, await handleLessonStream({ ...ctx(req), lessonId: req.params.id }, deps)));
+  r.get('/admin/summary', async (req, res) => send(res, await handleAdminSummary(ctx(req), deps)));
+  r.get('/admin/signups', async (req, res) => send(res, await handleAdminSignups(ctx(req), deps)));
+  r.get('/admin/users', async (req, res) => send(res, await handleAdminUsers(ctx(req), deps)));
+  r.post('/admin/access', async (req, res) => send(res, await handleAdminAccess(ctx(req), deps)));
   return r;
 }

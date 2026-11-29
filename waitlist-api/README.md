@@ -108,3 +108,22 @@ Files: `accounts/handlers.js` (logic), `accounts/store.js` (all SQL), `accounts/
 4. Set `accountsOpen: true` in `site.json` and push. Until then the live site behaves exactly as before (preview mock).
 
 Local check: `VITE_API_URL=http://localhost:3001 VITE_ACCOUNTS_OPEN=1 npm run dev` against a local API.
+
+## Phase 2 — admin page, course access, lesson video gate
+- **`/admin` page** (site): waitlist signups (search, WhatsApp links, CSV download), accounts, and **Give / remove course access**. Only emails listed in `ADMIN_EMAILS` get in; the API checks every call (401 signed out, 403 not admin).
+- **Entitlements** (`migrations/003_entitlements.sql`): "this user may watch this course". `GET /api/enrollment/:courseId` returns `enrolled` when one is active. Manual grants today; payments will insert `source='payment'` rows with a UNIQUE `order_id`. Revoke never deletes (history kept).
+- **`POST /api/lessons/:id/stream`**: free preview → plays for anyone; paid lesson → `needs_signin` / `locked` / `ready`. Lesson facts come from `src/data/courses.json` (same file as the site). `ready` returns a **Bunny Stream signed embed** that expires in 2 hours: `token = hex(SHA256(BUNNY_TOKEN_KEY + videoId + expires))`.
+- **`lesson-videos.json`**: lesson id → Bunny video GUID. Empty now; a lesson without a video shows "coming soon".
+
+| Endpoint | Who |
+|---|---|
+| `GET /api/admin/summary` · `/api/admin/signups` · `/api/admin/users` | admins |
+| `POST /api/admin/access` `{email, courseId: 'c1'|'one-on-one', grant: true|false}` | admins |
+| `POST /api/lessons/:id/stream` | anyone (server decides) |
+
+| Env var (Render) | For |
+|---|---|
+| `ADMIN_EMAILS` | Comma-separated emails allowed into `/admin` (your Google login email) |
+| `BUNNY_LIBRARY_ID`, `BUNNY_TOKEN_KEY` | Lesson video. Library → Security → enable embed token authentication → copy the "Token authentication key" (not the API key). Until set, lessons show "coming soon" |
+
+Order to turn on: run `003_entitlements.sql` → set `ADMIN_EMAILS` on Render → push. Video later: Bunny account → upload a lesson → put its GUID in `lesson-videos.json` → set the two Bunny env vars.

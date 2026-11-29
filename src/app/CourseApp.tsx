@@ -1,7 +1,7 @@
 import './app.css';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useLang, usePath, site, Lens } from '../lib';
-import { useAuth, previewEnabled, type AuthError } from '../core/auth';
+import { Link, useLang, usePath, site, Lens, go } from '../lib';
+import { useAuth, previewEnabled, api, type AuthError } from '../core/auth';
 import { enrollment, useEnrollment, setPreviewState, type EnrollmentState } from '../core/enrollment';
 import { courses, products, getCourse, getProduct, findLesson, money, priceOf, lp, stateKeyFor, type Product } from '../core/courses';
 import LessonPlayer from './LessonPlayer';
@@ -201,7 +201,7 @@ function SignInLive() {
   return (
     <div className="form nbf">
       <GoogleButton onCredential={google} />
-      {step === 'email' ? (
+      {!(site.emailSignIn || (import.meta.env.DEV && import.meta.env.VITE_EMAIL_SIGNIN === '1')) ? null : step === 'email' ? (
         <form onSubmit={send} className="form">
           <label>Email<input className="field" name="email" type="email" required autoComplete="email" defaultValue={email} /></label>
           <button className="btn primary" disabled={busy}>{busy ? t('పంపుతున్నాం…', 'Sending…') : t('కోడ్ పంపండి', 'Email me a code')}</button>
@@ -237,41 +237,151 @@ function Profile() {
   );
 }
 
-function Account() {
-  const { t, lang } = useLang(); const { user, loading, live, signIn, signOut } = useAuth(); useTitle(t('అకౌంట్', 'Account'));
-  const { state } = useEnrollment('c1'); const [err, setErr] = useState(''); const [note, setNote] = useState('');
+/** Only same-site paths are allowed as ?next= targets (no "//evil.com"). */
+const safeNext = () => { const n = new URLSearchParams(location.search).get('next') || ''; return /^\/(?!\/)/.test(n) ? n : '/account'; };
+
+/** Mock (preview) sign-in: one fake step. Only used while accounts are off. */
+function SignInMock() {
+  const { t } = useLang(); const { signIn } = useAuth(); const [err, setErr] = useState('');
   const doSignIn = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const fd = new FormData(e.currentTarget);
     const r = await signIn({ name: String(fd.get('name') || ''), email: String(fd.get('email') || '') });
     setErr(r.ok ? '' : r.reason === 'coming_soon' ? t('సైన్-ఇన్ కోర్సు తెరిచినప్పుడు మొదలవుతుంది.', 'Sign-in opens when the course launches.') : t('పేరు, సరైన ఇమెయిల్ ఇవ్వండి.', 'Please enter your name and a valid email.'));
   };
+  return (
+    <form onSubmit={doSignIn} className="form nbf">
+      <label>{t('పేరు', 'Name')}<input className="field" name="name" autoComplete="name" /></label>
+      <label>Email<input className="field" name="email" type="email" autoComplete="email" /></label>
+      <button className="btn primary">{t('సైన్ ఇన్', 'Sign in')}</button>{err && <p className="err">{err}</p>}
+    </form>
+  );
+}
+
+/* ---------- Login: ONE place to sign in or sign up ---------- */
+function Login() {
+  const { t } = useLang(); const { user, loading, live } = useAuth(); useTitle(t('సైన్ ఇన్', 'Sign in'));
+  useEffect(() => { if (!loading && user) go(safeNext()); }, [user, loading]);
+  return (
+    <Page><div className="narrow login">
+      <Lens size={56} />
+      <h1 className="h1s">{t('సైన్ ఇన్ లేదా అకౌంట్ తెరవండి', 'Sign in or create an account')}</h1>
+      <p className="muted">{t('ఒకే బటన్ — కొత్తవాళ్లకి అకౌంట్ ఆటోమేటిక్‌గా తెరుచుకుంటుంది. పాస్‌వర్డ్ అక్కర్లేదు.', 'One button. New here? Your account is created automatically. No password needed.')}</p>
+      {loading ? <p className="muted">{t('చూస్తున్నాం…', 'Checking…')}</p> : user ? <p className="muted">{t('మీరు ఇప్పటికే సైన్ ఇన్ అయ్యారు…', 'You’re already signed in…')}</p> : live ? <SignInLive /> : <SignInMock />}
+      <div className="panel optional">
+        <b className="hand">{t('అకౌంట్ తప్పనిసరి కాదు', 'an account is optional')}</b>
+        <p className="muted">{t('వీడియోలు చూడటానికి, వెయిట్‌లిస్ట్‌లో చేరడానికి అకౌంట్ అక్కర్లేదు. కోర్సులో చేరాక లెసన్లు చూడటానికి మాత్రమే కావాలి.', 'You don’t need an account to watch videos or join the waitlist. It’s only for watching course lessons once you’ve joined.')}</p>
+        <div className="row"><Link to="/videos" className="btn ghost">{t('వీడియోలు చూడండి', 'Watch videos')}</Link><Link to="/courses" className="btn ghost">{t('కోర్సులు', 'Courses')}</Link></div>
+      </div>
+    </div></Page>
+  );
+}
+
+/* ---------- Account: profile for signed-in people ---------- */
+function Account() {
+  const { t, lang } = useLang(); const { user, loading, live, signOut } = useAuth(); useTitle(t('అకౌంట్', 'Account'));
+  const { state } = useEnrollment('c1'); const [note, setNote] = useState('');
+  useEffect(() => { if (!loading && !user) go('/login?next=/account'); }, [user, loading]);
   const restore = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const fd = new FormData(e.currentTarget);
     const r = await enrollment.restoreAccess({ email: String(fd.get('email') || ''), paymentRef: String(fd.get('ref') || '') });
     setNote(r.message === 'coming_soon' ? t('పేమెంట్లు ఇంకా తెరవలేదు, కాబట్టి రీస్టోర్ చేయడానికి ఏమీ లేదు.', 'Payments aren’t open yet, so there’s nothing to restore.') : t('పంపాం.', 'Sent.'));
   };
   const course = courses[0];
+  if (loading || !user) return <Page><div className="narrow"><p className="muted">{t('చూస్తున్నాం…', 'Checking…')}</p></div></Page>;
   return (
     <Page><div className="narrow">
       <h1 className="h1s">{t('మీ అకౌంట్', 'Your account')}</h1>
-      {loading ? <p className="muted">{t('చూస్తున్నాం…', 'Checking…')}</p> : !user ? (live ? <SignInLive /> : (
-        <form onSubmit={doSignIn} className="form nbf">
-          <p className="muted">{t('అకౌంట్లు కోర్సు తెరిచినప్పుడు మొదలవుతాయి. అప్పటివరకు వెయిట్‌లిస్ట్‌లో చేరండి.', 'Accounts open when the course launches. Until then, join the waitlist.')}</p>
-          <label>{t('పేరు', 'Name')}<input className="field" name="name" autoComplete="name" /></label>
-          <label>Email<input className="field" name="email" type="email" autoComplete="email" /></label>
-          <button className="btn primary">{t('సైన్ ఇన్', 'Sign in')}</button>{err && <p className="err">{err}</p>}
-          <Link to="/checkout/make-3d-explainers" className="btn ghost">{t('వెయిట్‌లిస్ట్‌లో చేరండి', 'Join the waitlist')}</Link>
-        </form>
-      )) : (
-        <div className="panel"><p>{t('హాయ్', 'Hi')} <b>{user.name || user.email}</b> <span className="muted">({user.email})</span></p>
-          <p className="muted">{lp(lang, { en: course.title.en, te: course.title.te })}: <b>{state.replace('_', ' ')}</b></p>
-          {live && <Profile />}
-          <div className="row"><Link to={`/course/${course.slug}`} className="btn ghost">{t('కోర్సు', 'Course')}</Link><button className="btn ghost" onClick={() => void signOut()}>{t('సైన్ అవుట్', 'Sign out')}</button></div></div>
-      )}
+      <div className="panel"><p>{t('హాయ్', 'Hi')} <b>{user.name || user.email}</b> <span className="muted">({user.email})</span></p>
+        <p className="muted">{lp(lang, { en: course.title.en, te: course.title.te })}: <b>{state.replace('_', ' ')}</b></p>
+        {live && <Profile />}
+        {user.admin && <p><Link to="/admin" className="btn primary">Admin: signups & access</Link></p>}
+        <div className="row"><Link to={`/course/${course.slug}`} className="btn ghost">{t('కోర్సు', 'Course')}</Link><button className="btn ghost" onClick={() => void signOut().then(() => go('/'))}>{t('సైన్ అవుట్', 'Sign out')}</button></div></div>
       <h2 id="restore">{t('యాక్సెస్ రీస్టోర్', 'Restore access')}</h2>
       <p className="muted">{t('చెల్లించారు కానీ లోపలికి రాలేకపోతున్నారా? పేమెంట్ ఐడీ ఇవ్వండి.', 'Paid but not getting in? Give us the payment reference.')}</p>
       <form onSubmit={restore} className="form nbf"><label>Email<input className="field" name="email" type="email" /></label><label>{t('పేమెంట్ రిఫరెన్స్', 'Payment reference')}<input className="field" name="ref" /></label><button className="btn ghost">{t('రీస్టోర్ చేయండి', 'Restore')}</button>{note && <p className="muted">{note}</p>}</form>
     </div></Page>
+  );
+}
+
+/* ---------- Admin (only emails in ADMIN_EMAILS on the API; the server checks every call) ---------- */
+type Signup = { id: string; created_at: string; name: string; whatsapp: string; product: string };
+type AdminUser = { id: string; created_at: string; last_login_at: string | null; email: string; name: string | null; whatsapp: string | null; google: boolean; courses: string[] };
+type Summary = { signups: number; users: number; enrolled: number; signups_7d: number };
+const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const COURSE_LABEL: Record<string, string> = { c1: 'Course', 'one-on-one': '1-on-1' };
+
+function Admin() {
+  const { user, loading } = useAuth(); useTitle('Admin');
+  const [tab, setTab] = useState<'signups' | 'users'>('signups');
+  const [sum, setSum] = useState<Summary | null>(null); const [signups, setSignups] = useState<Signup[]>([]); const [users, setUsers] = useState<AdminUser[]>([]);
+  const [err, setErr] = useState(''); const [note, setNote] = useState(''); const [q, setQ] = useState('');
+  const load = useCallback(async () => {
+    setErr('');
+    try {
+      const [a, b, c] = await Promise.all([api<Summary>('/admin/summary'), api<{ signups: Signup[] }>('/admin/signups'), api<{ users: AdminUser[] }>('/admin/users')]);
+      if (a.status === 403) { setErr('This account is not an admin.'); return; }
+      if (a.status !== 200) { setErr('Could not load. Try again.'); return; }
+      setSum(a.json as Summary); setSignups(b.json?.signups ?? []); setUsers(c.json?.users ?? []);
+    } catch { setErr('Could not connect to the API (it may be waking up). Try again.'); }
+  }, []);
+  useEffect(() => { if (!loading && !user) go('/login?next=/admin'); else if (user) void load(); }, [user, loading, load]);
+  const access = async (email: string, courseId: string, grant: boolean) => {
+    if (!grant && !confirm(`Remove ${COURSE_LABEL[courseId]} access for ${email}?`)) return;
+    setNote('');
+    const r = await api<{ changed: boolean }>('/admin/access', { method: 'POST', body: { email, courseId, grant } });
+    setNote(r.status === 200 ? `${grant ? 'Gave' : 'Removed'} ${COURSE_LABEL[courseId]} access: ${email}${r.json?.changed ? '' : ' (no change)'}` : (r.json?.error || 'Failed.'));
+    void load();
+  };
+  const grantForm = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const fd = new FormData(e.currentTarget);
+    void access(String(fd.get('email') || '').trim(), String(fd.get('course') || 'c1'), true); e.currentTarget.reset();
+  };
+  const csv = () => {
+    const rows = [['created_at', 'name', 'whatsapp', 'product'], ...signups.map((s) => [s.created_at, s.name, s.whatsapp, s.product])];
+    const blob = new Blob([rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `waitlist-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
+  if (loading || !user) return <Page><p className="muted">Checking…</p></Page>;
+  const ql = q.trim().toLowerCase(); const hit = (...v: (string | null)[]) => !ql || v.some((x) => x?.toLowerCase().includes(ql));
+  return (
+    <Page>
+      <div className="adm-head"><h1 className="h1s">Admin</h1><button className="btn ghost" onClick={() => void load()}>Refresh</button></div>
+      {err ? <p className="err">{err}</p> : !sum ? <p className="muted">Loading…</p> : (<>
+        <div className="adm-stats">
+          <div><b>{sum.signups}</b><span>waitlist signups</span></div>
+          <div><b>{sum.signups_7d}</b><span>signups, last 7 days</span></div>
+          <div><b>{sum.users}</b><span>accounts</span></div>
+          <div><b>{sum.enrolled}</b><span>active access grants</span></div>
+        </div>
+        <form onSubmit={grantForm} className="adm-grant panel">
+          <b>Give course access</b><span className="muted small">The person must have signed in once. Use it for testers, gifts and early students; payments will do this automatically later.</span>
+          <div className="row"><input className="field" name="email" type="email" required placeholder="their email" /><select className="field" name="course" defaultValue="c1"><option value="c1">Course</option><option value="one-on-one">1-on-1</option></select><button className="btn primary">Give access</button></div>
+          {note && <p className="muted">{note}</p>}
+        </form>
+        <div className="row adm-tabs">
+          <button className="chip" aria-pressed={tab === 'signups'} onClick={() => setTab('signups')}>Waitlist ({signups.length})</button>
+          <button className="chip" aria-pressed={tab === 'users'} onClick={() => setTab('users')}>Accounts ({users.length})</button>
+          <input className="field adm-q" placeholder="Search name, number, email" value={q} onChange={(e) => setQ(e.target.value)} />
+          {tab === 'signups' && <button className="btn ghost" onClick={csv}>Download CSV</button>}
+        </div>
+        <div className="adm-table">
+          {tab === 'signups' ? (
+            <table><thead><tr><th>When</th><th>Name</th><th>WhatsApp</th><th>Product</th></tr></thead>
+              <tbody>{signups.filter((s) => hit(s.name, s.whatsapp, s.product)).map((s) => (
+                <tr key={s.id}><td>{when(s.created_at)}</td><td>{s.name}</td><td><a href={`https://wa.me/${s.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener">{s.whatsapp}</a></td><td>{s.product}</td></tr>
+              ))}</tbody></table>
+          ) : (
+            <table><thead><tr><th>Joined</th><th>Name / email</th><th>WhatsApp</th><th>Last sign-in</th><th>Access</th></tr></thead>
+              <tbody>{users.filter((u) => hit(u.name, u.email, u.whatsapp)).map((u) => (
+                <tr key={u.id}><td>{when(u.created_at)}</td><td>{u.name || '—'}<br /><small className="muted">{u.email}{u.google ? ' · Google' : ''}</small></td><td>{u.whatsapp || '—'}</td><td>{when(u.last_login_at)}</td>
+                  <td>{['c1', 'one-on-one'].map((c) => u.courses.includes(c)
+                    ? <button key={c} className="chip on" title="Click to remove" onClick={() => void access(u.email, c, false)}>{COURSE_LABEL[c]} ✓</button>
+                    : <button key={c} className="chip" onClick={() => void access(u.email, c, true)}>+ {COURSE_LABEL[c]}</button>)}</td></tr>
+              ))}</tbody></table>
+          )}
+        </div>
+      </>)}
+    </Page>
   );
 }
 
@@ -300,6 +410,8 @@ export default function CourseApp() {
   else if ((m = path.match(/^\/checkout\/([^/]+)$/))) page = <Checkout slug={m[1]} />;
   else if ((m = path.match(/^\/lesson\/([^/]+)$/))) page = <LessonPage id={m[1]} />;
   else if (path === '/account') page = <Account />;
+  else if (path === '/login') page = <Login />;
+  else if (path === '/admin') page = <Admin />;
   else page = <NotFoundApp />;
   useEffect(() => { if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [path]);
   return <>{page}<PreviewBar /></>;
