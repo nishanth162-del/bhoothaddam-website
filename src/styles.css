@@ -96,12 +96,7 @@ section{padding:52px 0}h2{font-size:clamp(1.4rem,3.4vw,2rem);margin:28px 0 14px}
 
 /* handles, socials */
 .handles{display:inline-flex;gap:14px;flex-wrap:wrap}.handles a:hover{color:var(--amber)}.handles.compact{gap:4px}
-.handles.compact a{padding:4px 10px;border:1px solid var(--line);border-radius:99px;font-size:.8rem;font-weight:600;color:var(--muted)}
-/* Header social chips (IG/YT/FB) live inside the nav: hidden on phones, where the
-   nav is a horizontal scroll row and the chips clip off the right edge. The same
-   handles are in the hero follow buttons and the footer, so nothing is lost. */
-.nav-soc{margin-left:8px;display:none;align-items:center;white-space:nowrap}
-@media(min-width:760px){.nav-soc{display:inline-flex}}
+.handles.compact a{padding:4px 10px;border:1px solid var(--line);border-radius:99px;font-size:.8rem;font-weight:600;color:var(--muted)}.nav-soc{margin-left:8px;display:inline-flex;align-items:center;white-space:nowrap}
 .ftr-links .handles{display:flex;flex-direction:column;gap:6px}.handles-row{margin:8px 0 20px;color:var(--muted)}
 /* real numbers as type */
 .bignums{display:grid;gap:22px}@media(min-width:860px){.bignums{grid-template-columns:1.5fr 1fr 1fr;align-items:end}}
@@ -122,3 +117,55 @@ section{padding:52px 0}h2{font-size:clamp(1.4rem,3.4vw,2rem);margin:28px 0 14px}
 .mini.inside{background:repeating-linear-gradient(0deg,transparent 0 7px,rgba(52,211,153,.45) 7px 8px),repeating-linear-gradient(90deg,transparent 0 7px,rgba(167,139,250,.45) 7px 8px),#06201b}
 .thumb:hover .mini{opacity:1;transform:none}.embed .still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.35}
 @media(pointer:coarse){.thumb:active .mini{opacity:1;transform:none}}
+
+/* ===== Round 3/4: one hand-made language on every page, premium and quiet ===== */
+::selection{background:var(--amber);color:var(--on-amber)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:98;opacity:.05;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+section{padding:clamp(52px,9vw,104px) 0}
+main{counter-reset:sec}
+.sec-h::before{counter-increment:sec;content:counter(sec,decimal-leading-zero) " —";display:block;font:500 1.35rem 'Caveat','Lakki Reddy',cursive;color:var(--amber);margin-bottom:2px}
+.eyebrow{font-size:1.5rem;color:var(--amber);display:inline-block;transform:rotate(-1.5deg);margin-bottom:6px}
+.nav-soc{display:none}@media(min-width:760px){.nav-soc{display:inline-flex}}
+.app-loading{min-height:60vh}
+/* giant numbers strip (Videos, Services) */
+.numstrip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 22px;margin:22px 0 30px;align-items:end}
+.numstrip div{display:flex;flex-direction:column}.numstrip b{font:700 clamp(1.8rem,6vw,3.2rem)/1 'Space Grotesk',sans-serif;color:var(--amber);letter-spacing:-.03em}
+.numstrip span{color:var(--muted);font-size:.85rem}.numstrip .ns1{grid-column:1/-1}.numstrip .ns1 b{font-size:clamp(3.2rem,15vw,7.2rem)}
+.numstrip .asof{grid-column:1/-1;font-size:1.2rem;margin:0}
+@media(min-width:860px){.numstrip{grid-template-columns:2.2fr 1fr 1fr 1fr}.numstrip .ns1{grid-column:auto}}
+/* videos library + related: uneven collage, handwritten category notes */
+.collage.lib,.collage.rel{align-items:start}
+.collage .card-b small{font:500 1.3rem 'Caveat','Lakki Reddy',cursive;color:#8a4b00}
+@media(min-width:860px){
+ .collage.lib .card{grid-column:span 4;margin-top:0}
+ .collage.lib .card:nth-child(6n+1){grid-column:span 5}.collage.lib .card:nth-child(6n+2){grid-column:span 3;margin-top:30px}.collage.lib .card:nth-child(6n+3){grid-column:span 4;margin-top:8px}
+ .collage.lib .card:nth-child(6n+4){grid-column:span 3;margin-top:-4px}.collage.lib .card:nth-child(6n+5){grid-column:span 5;margin-top:26px}.collage.lib .card:nth-child(6n){grid-column:span 4;margin-top:0}
+ .collage.rel .card{grid-column:span 4}.collage.rel .card:nth-child(2){margin-top:30px}}
+/* video page: the lens cutaway frames the embed */
+.lensframe{position:relative;max-width:420px}.lensframe .embed{position:relative;z-index:1;transform:rotate(-1deg)}
+.lensframe::before{content:"";position:absolute;width:82%;aspect-ratio:1;right:-20%;top:-9%;border:9px solid var(--amber);border-radius:50%;background:color-mix(in srgb,var(--violet) 16%,transparent);z-index:0}
+.lensframe::after{content:"";position:absolute;width:84px;height:16px;right:-26%;top:62%;background:var(--amber);border-radius:10px;transform:rotate(48deg);transform-origin:left center;z-index:0}
+.lf-note{position:absolute;left:-6px;bottom:-34px;font-size:1.4rem;transform:rotate(-3deg)}
+.fact{position:relative;padding-top:30px}.fact .ann{position:absolute;top:6px;right:12px;font-size:1.2rem;transform:rotate(3deg)}
+/* suggest: notebook page */
+.notebook{position:relative;padding:34px 24px 34px 62px;border-radius:6px;background:#f6f1e4;color:#1b1b1b;box-shadow:0 16px 40px rgba(0,0,0,.4);transform:rotate(-.6deg);
+ background-image:repeating-linear-gradient(transparent 0 31px,#b9c8e6 31px 32px)}
+.notebook::before{content:"";position:absolute;left:44px;top:0;bottom:0;width:2px;background:#e48a8a}
+.notebook .muted{color:#5a5a5a}.notebook .eyebrow{color:#a05e00}.notebook h1{color:#14110b}
+.nb-lead{font-size:1.5rem;color:#6b3f00;margin-bottom:10px}.nb-form{gap:10px}.nb-form label{display:block}.nb-form .hand{display:block;font-size:1.4rem;color:#a05e00}
+.nb-field{width:100%;background:transparent;border:0;border-bottom:2px dashed #8a7a55;font:inherit;font-size:1.05rem;color:#14110b;padding:6px 2px;resize:none}.nb-field:focus{outline:0;border-bottom-color:#d97706}
+.lens-btn{position:relative;width:92px;height:92px;border-radius:50%;border:6px solid #d97706;background:rgba(251,191,36,.18);color:#6b3f00;cursor:pointer;margin:10px 40px 0 0;justify-self:start}
+.lens-btn span{font-size:1.7rem}.lens-btn::after{content:"";position:absolute;width:46px;height:9px;border-radius:6px;background:#d97706;right:-40px;bottom:2px;transform:rotate(45deg);transform-origin:left center}
+.lens-btn:hover{background:rgba(251,191,36,.4)}.lens-btn:disabled{opacity:.6}.nb-done h3{font-size:1.9rem;color:#6b3f00}
+/* about: hand-drawn journey */
+.trail{position:relative;min-height:640px;margin:26px 0 40px}.trail-path{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.7}
+.stop{position:absolute;width:min(62%,280px)}.stop i{display:grid;place-items:center;width:42px;height:42px;border:2.5px solid var(--amber);border-radius:50%;font-style:normal;font-size:1.5rem;color:var(--amber);margin-bottom:4px;transform:rotate(-6deg)}
+.stop h3{font-size:1.9rem;color:var(--text);font-weight:700}.stop.s1{left:2%;top:0}.stop.s2{right:2%;top:19%;text-align:right}.stop.s2 i{margin-left:auto}.stop.s3{left:2%;top:41%}.stop.s4{right:2%;top:63%;text-align:right}.stop.s4 i{margin-left:auto}.stop.s5{left:2%;top:86%;display:flex;gap:12px;align-items:center}.stop.s5 p{font-size:1.5rem}
+@media(min-width:860px){.trail{min-height:520px}.stop{width:300px}.stop.s1{left:6%}.stop.s2{right:auto;left:34%;text-align:left;top:12%}.stop.s2 i{margin-left:0}.stop.s3{left:auto;right:30%;top:36%}.stop.s4{right:auto;left:14%;text-align:left;top:62%}.stop.s4 i{margin-left:0}.stop.s5{left:auto;right:6%;top:84%}}
+.polaroid{background:#f3efe4;color:#171717;padding:8px 8px 10px;border-radius:3px;box-shadow:0 12px 26px rgba(0,0,0,.35)}.polaroid img{border-radius:2px}.polaroid figcaption{font-size:1.3rem;color:#8a4b00;padding-top:4px}
+/* services: Polaroid format cards, handwritten refusals */
+.fmt.polaroid{background:#f3efe4;color:#171717;border-radius:3px;padding:16px 16px 18px;transform:rotate(var(--rot,0deg));transition:transform .25s;box-shadow:0 10px 22px rgba(0,0,0,.3)}
+.fmt.polaroid .muted{color:#555}.fmt.polaroid i{background:none;color:#a05e00;border:2.5px solid #d97706;font-style:normal;font-size:1.4rem;transform:rotate(-6deg)}
+.fmt.polaroid:nth-child(odd){--rot:-1.3deg}.fmt.polaroid:nth-child(even){--rot:1deg;margin-top:12px}.fmt.polaroid:hover{transform:rotate(0) scale(1.02)}.fmt.polaroid::after{display:none}
+.nos .no{font-size:1.9rem;color:#f87171;display:inline-block;transform:rotate(-8deg);line-height:1;margin-right:4px}.nos li::before{content:none}.nos li{display:flex;align-items:center;gap:6px}
+.handles-row{margin:8px 0 20px;color:var(--muted)}

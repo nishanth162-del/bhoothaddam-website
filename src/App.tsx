@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
-import { LangProvider, useLang, usePath, Link, Lens, site, videos } from './lib';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { LangProvider, useLang, usePath, Link, Lens, site, videos, isAppPath } from './lib';
 import { pop, boing, setSound, soundOn } from './sound';
+const loadCourses = () => import('./app/CourseApp'); // code-split: the public site never downloads this
+const CourseApp = lazy(loadCourses);
 import { Home, Videos, VideoPage, Suggest, About, Services, NotFound, Handles } from './pages';
 
 function Header() {
@@ -21,6 +23,7 @@ function Header() {
         <nav className="nav" aria-label="Main">
           <Link to="/videos">{t('వీడియోలు', 'Videos')}</Link>
           <Link to="/services">{t('సేవలు', 'Services')}</Link>
+          <Link to="/courses" onPointerEnter={() => void loadCourses()} onFocus={() => void loadCourses()}>{t('కోర్సులు', 'Courses')}</Link>
           <Link to="/about">{t('మా గురించి', 'About')}</Link>
           <Link to="/suggest">{t('టాపిక్ చెప్పండి', 'Suggest')}</Link>
           <span className="nav-soc"><Handles compact /></span>
@@ -66,6 +69,7 @@ function Shell() {
   const { lang, t } = useLang();
 
   useEffect(() => {
+    if (isAppPath(path)) return; // course pages set their own titles
     const m = path.match(/^\/v\/([^/]+)$/);
     const v = m && videos.find((x) => x.slug === m[1]);
     const names: Record<string, [string, string]> = {
@@ -110,7 +114,7 @@ function Shell() {
 
   const m = path.match(/^\/v\/([^/]+)$/);
   const page = path === '/' ? <Home /> : path === '/videos' ? <Videos /> : path === '/services' ? <Services /> : path === '/about' ? <About />
-    : path === '/suggest' ? <Suggest /> : m ? <VideoPage slug={m[1]} /> : <NotFound />;
+    : path === '/suggest' ? <Suggest /> : m ? <VideoPage slug={m[1]} /> : isAppPath(path) ? <Suspense fallback={<div className="wrap app-loading" />}><CourseApp /></Suspense> : <NotFound />;
   return (
     <>
       <a className="skip" href="#main">{t('కంటెంట్‌కు వెళ్లండి', 'Skip to content')}</a>

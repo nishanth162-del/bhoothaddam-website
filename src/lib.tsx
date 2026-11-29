@@ -54,3 +54,6 @@ export const Lens = ({ size = 28 }: { size?: number }) => (
     <circle cx="27" cy="27" r="3.2" fill="#34d399" />
   </svg>
 );
+
+/** Course app routes are client-rendered and code-split (src/app). Everything else is the static public site. */
+export const isAppPath = (p: string) => /^\/(courses|course|lesson|checkout|account)(\/|$)/.test(p);

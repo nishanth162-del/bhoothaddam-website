@@ -5,6 +5,7 @@ import path from 'node:path';
 
 const site = JSON.parse(fs.readFileSync('src/data/site.json', 'utf8'));
 const vids = JSON.parse(fs.readFileSync('src/data/videos.json', 'utf8'));
+const cdata = JSON.parse(fs.readFileSync('src/data/courses.json', 'utf8'));
 const dist = 'dist';
 const tpl = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
 const D = site.domain;
@@ -24,17 +25,27 @@ for (const v of vids) {
     v.still ? D + v.still : v.ytId ? `https://i.ytimg.com/vi/${v.ytId}/hqdefault.jpg` : og]);
 }
 
-const render = (title, desc, url, img) =>
-  tpl.replaceAll('__TITLE__', esc(title)).replaceAll('__DESC__', esc(desc)).replaceAll('__URL__', url).replaceAll('__IMG__', img);
+// Course app shell: prerendered as plain shells so deep links work. Only /courses and course detail are indexable.
+const NOINDEX = 'noindex,nofollow';
+pages.push(['/courses', 'Courses: learn to make 3D explainers | కోర్సులు — Bhoothaddam', 'A recorded course on making Bhoothaddam-style 3D explainers, plus 1-on-1 sessions. Join the waitlist. రికార్డెడ్ కోర్సు, వెయిట్‌లిస్ట్.', og]);
+for (const c of cdata.courses) {
+  pages.push([`/course/${c.slug}`, `${c.title.en} | ${c.title.te} — Bhoothaddam`, `${c.tagline.en} ${c.tagline.te}`, og]);
+  for (const m of c.modules) for (const l of m.lessons) pages.push([`/lesson/${l.id}`, `${l.title.en} — ${c.title.en}`, `Lesson: ${l.title.en}`, og, NOINDEX]);
+}
+for (const p of cdata.products) pages.push([`/checkout/${p.slug}`, `Waitlist: ${p.title.en} — Bhoothaddam`, `Join the waitlist for ${p.title.en}.`, og, NOINDEX]);
+pages.push(['/account', 'Account — Bhoothaddam', 'Your Bhoothaddam account.', og, NOINDEX]);
 
-for (const [route, title, desc, img] of pages) {
+const render = (title, desc, url, img, robots = 'index,follow') =>
+  tpl.replaceAll('__TITLE__', esc(title)).replaceAll('__DESC__', esc(desc)).replaceAll('__URL__', url).replaceAll('__IMG__', img).replaceAll('__ROBOTS__', robots);
+
+for (const [route, title, desc, img, robots] of pages) {
   const url = D + (route === '/' ? '/' : route + '/');
   const out = route === '/' ? path.join(dist, 'index.html') : path.join(dist, route, 'index.html');
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, render(title, desc, url, img));
+  fs.writeFileSync(out, render(title, desc, url, img, robots));
 }
 fs.writeFileSync(path.join(dist, '404.html'), render(pages[0][1], pages[0][2], D + '/', og));
 fs.writeFileSync(path.join(dist, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-  pages.map(([r]) => `  <url><loc>${D}${r === '/' ? '/' : r + '/'}</loc></url>`).join('\n') + `\n</urlset>\n`);
+  pages.filter((p) => !p[4]).map(([r]) => `  <url><loc>${D}${r === '/' ? '/' : r + '/'}</loc></url>`).join('\n') + `\n</urlset>\n`);
 console.log(`prerendered ${pages.length} routes + sitemap`);

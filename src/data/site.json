@@ -131,27 +131,37 @@
     {
       "value": "4.7M+",
       "label": {
-        "te": "ఇన్‌స్టాగ్రామ్ + YouTube మొత్తం వ్యూస్ — అక్టోబర్ 2026 నుంచి",
+        "te": "అక్టోబర్ 2026 నుంచి Instagram + YouTube మొత్తం వ్యూస్",
         "en": "total views across Instagram & YouTube since October 2026"
       },
       "note": {
-        "te": "మొత్తం లెక్క →",
-        "en": "the running total →"
+        "te": "ఇంకా పెరుగుతోంది →",
+        "en": "and counting →"
       }
     },
     {
       "value": "16,833",
       "label": {
-        "te": "ఆ ఒక్క రీల్ నుంచి వచ్చిన ఫాలోలు",
-        "en": "follows from that single reel"
+        "te": "తిరుమల వంటశాల రీల్ నుంచి వచ్చిన ఫాలోలు",
+        "en": "follows from the Tirumala kitchen reel"
       }
     },
     {
       "value": "48.7×",
       "label": {
-        "te": "YouTube షార్ట్ — ఛానెల్ మీడియన్ కంటే ఎక్కువ",
-        "en": "YouTube Short vs. the channel median"
+        "te": "ఛానెల్ మీడియన్ కంటే YouTube షార్ట్ ఎంత ఎక్కువ",
+        "en": "how far one Short beat the channel median"
       }
     }
-  ]
+  ],
+  "pricing": {
+    "currency": "₹",
+    "course": 999,
+    "founding": 499,
+    "foundingSeats": 20,
+    "oneOnOne": 499,
+    "oneOnOneMinutes": 30,
+    "bundle": 1299
+  },
+  "aboutStills": []
 }
