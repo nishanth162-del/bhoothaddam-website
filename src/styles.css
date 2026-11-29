@@ -146,6 +146,12 @@ main{counter-reset:sec}
 .lensframe::before{content:"";position:absolute;width:82%;aspect-ratio:1;right:-20%;top:-9%;border:9px solid var(--amber);border-radius:50%;background:color-mix(in srgb,var(--violet) 16%,transparent);z-index:0}
 .lensframe::after{content:"";position:absolute;width:84px;height:16px;right:-26%;top:62%;background:var(--amber);border-radius:10px;transform:rotate(48deg);transform-origin:left center;z-index:0}
 .lf-note{position:absolute;left:-6px;bottom:-34px;font-size:1.4rem;transform:rotate(-3deg)}
+/* lens fix (29 Nov 2026): the ring is 82% of the frame width, so on a short 16:9 poster it hangs
+   below the poster into the title, and on mobile it bleeds off the right edge of the screen.
+   16:9 posters: keep the ring inside the frame. Mobile: same, and hide the handle. */
+.lensframe:has(.embed.w169)::before{width:56%;right:0;top:0}
+.lensframe:has(.embed.w169)::after{display:none}
+@media(max-width:859px){.lensframe::before{width:56%;right:0;top:0}.lensframe::after{display:none}.lf-note{left:2px;bottom:-30px}}
 .fact{position:relative;padding-top:30px}.fact .ann{position:absolute;top:6px;right:12px;font-size:1.2rem;transform:rotate(3deg)}
 /* suggest: notebook page */
 .notebook{position:relative;padding:34px 24px 34px 62px;border-radius:6px;background:#f6f1e4;color:#1b1b1b;box-shadow:0 16px 40px rgba(0,0,0,.4);transform:rotate(-.6deg);

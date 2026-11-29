@@ -1,269 +1,337 @@
 [
-  {
-    "id": "tirumala-kitchen-full-story",
-    "slug": "tirumala-kitchen-full-story",
-    "status": "coming",
-    "format": "long",
-    "category": "engineering",
-    "featured": true,
-    "title": {
-      "te": "తిరుమల వంటశాల — పూర్తి కథ",
-      "en": "The Tirumala kitchen — the full story"
-    },
-    "ytId": "",
-    "igUrl": "",
-    "summary": {
-      "te": "మా మొదటి లాంగ్-ఫార్మ్ వీడియో: లారీల నుంచి పాత్రల వరకు, హాల్ నుంచి సేవ వరకు — ఒక ప్రయాణంగా చెప్పిన కథ.",
-      "en": "Our first long-form video, told as a journey: lorries → vessels → hall → seva."
-    },
-    "facts": [],
-    "sources": []
+ {
+  "id": "l01",
+  "slug": "indus-valley-civilization",
+  "status": "coming",
+  "format": "long",
+  "category": "stories",
+  "featured": false,
+  "title": {
+   "te": "5,000 ఏళ్ల క్రితమే స్మార్ట్ సిటీలు! మరి ఆ 50 లక్షల మంది ఎక్కడికి వెళ్లారు? | Indus Valley 3D Documentary",
+   "en": "Smart cities 5,000 years ago! Where did those 50 lakh people go? | Indus Valley 3D Documentary"
   },
-  {
-    "id": "tirumala-kitchen",
-    "slug": "tirumala-kitchen-reel",
-    "status": "published",
-    "format": "short",
-    "category": "engineering",
-    "featured": true,
-    "title": {
-      "te": "తిరుమల ఉచిత అన్నదానం వెనుక ఉన్న భారీ వ్యవస్థ",
-      "en": "The huge system behind Tirumala's free kitchen"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/reel/DgJsT49TC8u/",
-    "igViews": 2702660,
-    "summary": {
-      "te": "ఒక పళ్లెం భోజనం వెనుక ఉన్న వంటశాల వ్యవస్థను భూతద్దం కింద చూపించిన మా అతిపెద్ద రీల్.",
-      "en": "Our breakout reel: the kitchen system behind a single plate of free food, under the lens."
-    },
-    "facts": [],
-    "sources": []
+  "ytId": "",
+  "igUrl": "",
+  "summary": {
+   "te": "ఒక రైల్వే ట్రాక్ వేయబోయి... నాలుగున్నర వేల ఏళ్ల నాటి ప్రపంచాన్ని కనుగొన్నారు. ఈజిప్ట్ పిరమిడ్లు కడుతున్న రోజుల్లోనే, మన ఉపఖండంలో గ్రిడ్ రోడ్లు, బాత్రూమ్‌లు, అండర్‌గ్రౌండ్ డ్రైనేజీ ఉన్న సిటీలు! పూర్తి కథ త్రీడీలో, ప్రశాంతంగా. అధ్యాయాలు: 00:00 రైల్వే ట్రాక్ కింద దొరికిన ప్రపంచం · 01:25 బ్లూప్రింట్ & డ్రైనేజీ · 03:18 ధోలావీరా, లోథల్ · 05:49 మసకబారిన నగరాలు · 07:01 వాళ్లు ఎక్కడికి వెళ్లారు?",
+   "en": "They set out to lay a railway track — and found a four-and-a-half-thousand-year-old world. While Egypt was building pyramids, our subcontinent had cities with grid roads, bathrooms and underground drainage. The full story in 3D, calmly told. Chapters: 00:00 the world under the railway track · 01:25 the blueprint & drainage · 03:18 Dholavira, Lothal · 05:49 the fading cities · 07:01 where did they go?"
   },
-  {
-    "id": "tirumala-water",
-    "slug": "tirumala-water",
-    "status": "published",
-    "format": "short",
-    "category": "engineering",
-    "featured": true,
-    "title": {
-      "te": "తిరుమలలో నీటి కథ",
-      "en": "Tirumala's water story"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/reel/DgMNy-0TtFO/",
-    "igViews": 168501,
-    "summary": {
-      "te": "తిరుమల వంటశాల రీల్‌కు ఫాలో-అప్: అక్కడి నీటి వ్యవస్థ వెనుక ఉన్న కథ.",
-      "en": "Follow-up to the Tirumala kitchen reel: the story behind the water system there."
-    },
-    "facts": [],
-    "sources": []
-  },
-  {
-    "id": "B06",
-    "slug": "fireworks-colours",
-    "status": "published",
-    "format": "short",
-    "category": "everyday",
-    "featured": true,
-    "title": {
-      "te": "బాణసంచాకు రంగులు ఎందుకు ఉంటాయి?",
-      "en": "Why do fireworks have colours?"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/reel/DfYuF8VJBa_/",
-    "summary": {
-      "te": "ఒక్క మెరుపు లోపల దాగిన రసాయన శాస్త్రం — రంగులు ఎలా పుడతాయి.",
-      "en": "The chemistry hidden inside a single burst: how the colours are made."
-    },
-    "facts": [],
-    "sources": []
-  },
-  {
-    "id": "B05",
-    "slug": "instant-camera-charminar",
-    "status": "published",
-    "format": "short",
-    "category": "everyday",
-    "featured": true,
-    "title": {
-      "te": "ఇన్‌స్టంట్ కెమెరా ఎలా పనిచేస్తుంది?",
-      "en": "How does an instant camera work?"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/reel/DfXAKUIMpQV/",
-    "summary": {
-      "te": "చార్మినార్ దగ్గర ఒక పెద్దాయన ఫోటో తీస్తాడు, చివర్లో పోలరాయిడ్ బయటకు వస్తుంది. ఆ ఫోటో లోపల ఏం జరుగుతుంది?",
-      "en": "An old man clicks a photo at Charminar and a Polaroid slides out. What happens inside?"
-    },
-    "facts": [],
-    "sources": []
-  },
-  {
-    "id": "B04",
-    "slug": "how-dreams-work",
-    "status": "published",
-    "format": "short",
-    "category": "body",
-    "featured": true,
-    "title": {
-      "te": "కలలు ఎలా వస్తాయి?",
-      "en": "How do dreams work?"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/reel/DfUluCzMBaR/",
-    "summary": {
-      "te": "మీరు నిద్రపోతున్నప్పుడు మెదడు లోపల ఏం జరుగుతుందో భూతద్దంతో చూద్దాం.",
-      "en": "A look through the lens at what your brain does while you sleep."
-    },
-    "facts": [],
-    "sources": []
-  },
-  {
-    "id": "smartwatch",
-    "slug": "smartwatch-heart-rate",
-    "status": "published",
-    "format": "short",
-    "category": "tech",
-    "featured": false,
-    "title": {
-      "te": "స్మార్ట్‌వాచ్ గుండె చప్పుడు, అడుగులు ఎలా లెక్కిస్తుంది?",
-      "en": "How does a smartwatch track heart rate and steps?"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/reel/DfSbrfjOcc9/",
-    "summary": {
-      "te": "మణికట్టు మీద ఉన్న చిన్న వాచ్ లోపల ఉన్న సెన్సర్ల కథ.",
-      "en": "The story of the tiny sensors inside the watch on your wrist."
-    },
-    "facts": [],
-    "sources": []
-  },
-  {
-    "id": "B03",
-    "slug": "tv-remote-infrared",
-    "status": "published",
-    "format": "short",
-    "category": "tech",
-    "featured": false,
-    "title": {
-      "te": "టీవీ రిమోట్ ఎలా పనిచేస్తుంది?",
-      "en": "How does a TV remote work?"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/reel/DfOx4R4slYQ/",
-    "summary": {
-      "te": "ఒక బటన్ నొక్కగానే కంటికి కనిపించని ఇన్‌ఫ్రారెడ్ కాంతి టీవీకి సందేశం పంపుతుంది.",
-      "en": "Press a button and invisible infrared light carries the message to the TV."
-    },
-    "facts": [],
-    "sources": []
-  },
-  {
-    "id": "B01",
-    "slug": "bridge-pillars-cofferdam",
-    "status": "published",
-    "format": "short",
-    "category": "engineering",
-    "featured": false,
-    "igViews": 5760,
-    "title": {
-      "te": "వంతెన పిల్లర్లు నీటిలో ఎలా నిలుస్తాయి?",
-      "en": "How do bridge pillars stand in water? (cofferdam)"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/reel/DfHXq5GOEQO/",
-    "summary": {
-      "te": "కాఫర్‌డ్యామ్ నీటిని పక్కకు నెట్టి, నదిలో పిల్లర్ కట్టడానికి పొడి స్థలం ఇస్తుంది.",
-      "en": "A cofferdam holds the water back so a pillar can be built on dry ground in a river."
-    },
-    "facts": [],
-    "sources": [],
-    "note": {
-      "te": "Instagram వ్యూస్: 31 అక్టోబర్ 2026 నాటివి.",
-      "en": "Instagram views as of 31 Oct 2026."
+  "facts": [
+   {
+    "value": "4,500",
+    "unit": "years",
+    "label": {
+     "te": "ఈ నగరాల వయసు",
+     "en": "how old the Indus cities are"
     }
-  },
-  {
-    "id": "train-love",
-    "slug": "train-love",
-    "status": "published",
-    "format": "short",
-    "category": "stories",
-    "featured": false,
-    "title": {
-      "te": "ట్రైన్ లవ్ (భాగాలు 1–3)",
-      "en": "Train Love (parts 1–3)"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/bhoothaddam_3d",
-    "summary": {
-      "te": "రైలు ప్రయాణంలో మొదలైన ఒక చిన్న కథ — మూడు భాగాల సిరీస్.",
-      "en": "A small story that begins on a train journey, in three parts."
-    },
-    "facts": [],
-    "sources": []
-  },
-  {
-    "id": "kathalu",
-    "slug": "kathalu-series",
-    "status": "published",
-    "format": "short",
-    "category": "stories",
-    "featured": false,
-    "title": {
-      "te": "కథలు — కథల సిరీస్",
-      "en": "Kathalu — the story series"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/bhoothaddam_3d",
-    "summary": {
-      "te": "3Dలో చెప్పిన తెలుగు కథలు. మరిన్ని త్వరలో.",
-      "en": "Telugu stories told in 3D. More coming soon."
-    },
-    "facts": [],
-    "sources": []
-  },
-  {
-    "id": "hyderabad-history",
-    "slug": "hyderabad-history",
-    "status": "published",
-    "format": "short",
-    "category": "stories",
-    "featured": false,
-    "title": {
-      "te": "గోల్కొండ, చార్మినార్ — హైదరాబాద్ చరిత్ర",
-      "en": "Golconda, Charminar — Hyderabad history"
-    },
-    "ytId": "",
-    "igUrl": "https://www.instagram.com/bhoothaddam_3d",
-    "summary": {
-      "te": "హైదరాబాద్ చారిత్రక కట్టడాల రీల్స్.",
-      "en": "Reels on Hyderabad's historic monuments."
-    },
-    "facts": [],
-    "sources": []
-  },
-  {
-    "id": "alcohol",
-    "slug": "alcohol-in-the-body",
-    "status": "coming",
-    "format": "short",
-    "category": "body",
-    "featured": false,
-    "title": {
-      "te": "మద్యం తాగితే శరీరంలో ఏమవుతుంది?",
-      "en": "What happens when you drink alcohol?"
-    },
-    "ytId": "",
-    "igUrl": "",
-    "summary": {
-      "te": "త్వరలో: ఒక సిప్ నుంచి మెదడు వరకు ప్రయాణం.",
-      "en": "Coming soon: the journey from one sip to the brain."
-    },
-    "facts": [],
-    "sources": []
+   },
+   {
+    "value": "10–50",
+    "unit": "lakh",
+    "label": {
+     "te": "అంచనా జనాభా — ఖచ్చితమైన సంఖ్య కాదు",
+     "en": "estimated population — an estimate, not exact"
+    }
+   },
+   {
+    "value": "2021",
+    "unit": "",
+    "label": {
+     "te": "ధోలావీరా UNESCO ప్రపంచ వారసత్వ జాబితాలో",
+     "en": "Dholavira listed as UNESCO World Heritage"
+    }
+   }
+  ],
+  "sources": [
+   {
+    "name": "Cunningham's reports (Harappa bricks used as railway ballast, 1850s)"
+   },
+   {
+    "name": "Archaeological Survey of India"
+   },
+   {
+    "name": "UNESCO World Heritage — “Dholavira: a Harappan City” (2021)"
+   },
+   {
+    "name": "Ministry of Culture (Dholavira signboard)"
+   },
+   {
+    "name": "Dales 1964, “The Mythical Massacre at Mohenjo-daro”"
+   },
+   {
+    "name": "Climate studies: Cambridge 2023 (Dharamjali cave); DST/BSIP (Deoria Tal); Scientific Reports 2021"
+   }
+  ],
+  "note": {
+   "te": "నిజమైన సైట్ ఫోటోలు: Wikimedia Commons (CC లైసెన్సులు) — పూర్తి క్రెడిట్లు YouTube వివరణలో.",
+   "en": "Real site photos: Wikimedia Commons (CC licences) — full credits in the video description on YouTube."
   }
+ },
+ {
+  "id": "tirumala-kitchen-full-story",
+  "slug": "tirumala-kitchen-full-story",
+  "status": "coming",
+  "format": "long",
+  "category": "engineering",
+  "featured": true,
+  "title": {
+   "te": "తిరుమల వంటశాల — పూర్తి కథ",
+   "en": "The Tirumala kitchen — the full story"
+  },
+  "ytId": "",
+  "igUrl": "",
+  "summary": {
+   "te": "మా మొదటి లాంగ్-ఫార్మ్ వీడియో: లారీల నుంచి పాత్రల వరకు, హాల్ నుంచి సేవ వరకు — ఒక ప్రయాణంగా చెప్పిన కథ.",
+   "en": "Our first long-form video, told as a journey: lorries → vessels → hall → seva."
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "tirumala-kitchen",
+  "slug": "tirumala-kitchen-reel",
+  "status": "published",
+  "format": "short",
+  "category": "engineering",
+  "featured": true,
+  "title": {
+   "te": "తిరుమల ఉచిత అన్నదానం వెనుక ఉన్న భారీ వ్యవస్థ",
+   "en": "The huge system behind Tirumala's free kitchen"
+  },
+  "ytId": "IV3GCUur20I",
+  "igUrl": "https://www.instagram.com/reel/DgJsT49TC8u/",
+  "igViews": 2702660,
+  "summary": {
+   "te": "ఒక పళ్లెం భోజనం వెనుక ఉన్న వంటశాల వ్యవస్థను భూతద్దం కింద చూపించిన మా అతిపెద్ద రీల్.",
+   "en": "Our breakout reel: the kitchen system behind a single plate of free food, under the lens."
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "tirumala-water",
+  "slug": "tirumala-water",
+  "status": "published",
+  "format": "short",
+  "category": "engineering",
+  "featured": true,
+  "title": {
+   "te": "తిరుమలలో నీటి కథ",
+   "en": "Tirumala's water story"
+  },
+  "ytId": "mLt01PdWwno",
+  "igUrl": "https://www.instagram.com/reel/DgMNy-0TtFO/",
+  "igViews": 168501,
+  "summary": {
+   "te": "తిరుమల వంటశాల రీల్‌కు ఫాలో-అప్: అక్కడి నీటి వ్యవస్థ వెనుక ఉన్న కథ.",
+   "en": "Follow-up to the Tirumala kitchen reel: the story behind the water system there."
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "B06",
+  "slug": "fireworks-colours",
+  "status": "published",
+  "format": "short",
+  "category": "everyday",
+  "featured": true,
+  "title": {
+   "te": "బాణసంచాకు రంగులు ఎందుకు ఉంటాయి?",
+   "en": "Why do fireworks have colours?"
+  },
+  "ytId": "-kXZJUx1uXA",
+  "igUrl": "https://www.instagram.com/reel/DfYuF8VJBa_/",
+  "summary": {
+   "te": "ఒక్క మెరుపు లోపల దాగిన రసాయన శాస్త్రం — రంగులు ఎలా పుడతాయి.",
+   "en": "The chemistry hidden inside a single burst: how the colours are made."
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "B05",
+  "slug": "instant-camera-charminar",
+  "status": "published",
+  "format": "short",
+  "category": "everyday",
+  "featured": true,
+  "title": {
+   "te": "ఇన్‌స్టంట్ కెమెరా ఎలా పనిచేస్తుంది?",
+   "en": "How does an instant camera work?"
+  },
+  "ytId": "7LXqiH2lp1A",
+  "igUrl": "https://www.instagram.com/reel/DfXAKUIMpQV/",
+  "summary": {
+   "te": "చార్మినార్ దగ్గర ఒక పెద్దాయన ఫోటో తీస్తాడు, చివర్లో పోలరాయిడ్ బయటకు వస్తుంది. ఆ ఫోటో లోపల ఏం జరుగుతుంది?",
+   "en": "An old man clicks a photo at Charminar and a Polaroid slides out. What happens inside?"
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "B04",
+  "slug": "how-dreams-work",
+  "status": "published",
+  "format": "short",
+  "category": "body",
+  "featured": true,
+  "title": {
+   "te": "కలలు ఎలా వస్తాయి?",
+   "en": "How do dreams work?"
+  },
+  "ytId": "JVAXlru4yRE",
+  "igUrl": "https://www.instagram.com/reel/DfUluCzMBaR/",
+  "summary": {
+   "te": "మీరు నిద్రపోతున్నప్పుడు మెదడు లోపల ఏం జరుగుతుందో భూతద్దంతో చూద్దాం.",
+   "en": "A look through the lens at what your brain does while you sleep."
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "smartwatch",
+  "slug": "smartwatch-heart-rate",
+  "status": "published",
+  "format": "short",
+  "category": "tech",
+  "featured": false,
+  "title": {
+   "te": "స్మార్ట్‌వాచ్ గుండె చప్పుడు, అడుగులు ఎలా లెక్కిస్తుంది?",
+   "en": "How does a smartwatch track heart rate and steps?"
+  },
+  "ytId": "BsNfhpqnmDI",
+  "igUrl": "https://www.instagram.com/reel/DfSbrfjOcc9/",
+  "summary": {
+   "te": "మణికట్టు మీద ఉన్న చిన్న వాచ్ లోపల ఉన్న సెన్సర్ల కథ.",
+   "en": "The story of the tiny sensors inside the watch on your wrist."
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "B03",
+  "slug": "tv-remote-infrared",
+  "status": "published",
+  "format": "short",
+  "category": "tech",
+  "featured": false,
+  "title": {
+   "te": "టీవీ రిమోట్ ఎలా పనిచేస్తుంది?",
+   "en": "How does a TV remote work?"
+  },
+  "ytId": "RP2HBqzyWc0",
+  "igUrl": "https://www.instagram.com/reel/DfOx4R4slYQ/",
+  "summary": {
+   "te": "ఒక బటన్ నొక్కగానే కంటికి కనిపించని ఇన్‌ఫ్రారెడ్ కాంతి టీవీకి సందేశం పంపుతుంది.",
+   "en": "Press a button and invisible infrared light carries the message to the TV."
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "B01",
+  "slug": "bridge-pillars-cofferdam",
+  "status": "published",
+  "format": "short",
+  "category": "engineering",
+  "featured": false,
+  "igViews": 5760,
+  "title": {
+   "te": "వంతెన పిల్లర్లు నీటిలో ఎలా నిలుస్తాయి?",
+   "en": "How do bridge pillars stand in water? (cofferdam)"
+  },
+  "ytId": "AelRYotzT2s",
+  "igUrl": "https://www.instagram.com/reel/DfHXq5GOEQO/",
+  "summary": {
+   "te": "కాఫర్‌డ్యామ్ నీటిని పక్కకు నెట్టి, నదిలో పిల్లర్ కట్టడానికి పొడి స్థలం ఇస్తుంది.",
+   "en": "A cofferdam holds the water back so a pillar can be built on dry ground in a river."
+  },
+  "facts": [],
+  "sources": [],
+  "note": {
+   "te": "Instagram వ్యూస్: 31 అక్టోబర్ 2026 నాటివి.",
+   "en": "Instagram views as of 31 Oct 2026."
+  }
+ },
+ {
+  "id": "train-love",
+  "slug": "train-love",
+  "status": "published",
+  "format": "short",
+  "category": "stories",
+  "featured": false,
+  "title": {
+   "te": "ట్రైన్ లవ్ (భాగాలు 1–3)",
+   "en": "Train Love (parts 1–3)"
+  },
+  "ytId": "HGm9B1K4pN4",
+  "igUrl": "https://www.instagram.com/bhoothaddam_3d",
+  "summary": {
+   "te": "రైలు ప్రయాణంలో మొదలైన ఒక చిన్న కథ — మూడు భాగాల సిరీస్.",
+   "en": "A small story that begins on a train journey, in three parts."
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "kathalu",
+  "slug": "kathalu-series",
+  "status": "published",
+  "format": "short",
+  "category": "stories",
+  "featured": false,
+  "title": {
+   "te": "కథలు — కథల సిరీస్",
+   "en": "Kathalu — the story series"
+  },
+  "ytId": "dVW5DoMPOb0",
+  "igUrl": "https://www.instagram.com/bhoothaddam_3d",
+  "summary": {
+   "te": "3Dలో చెప్పిన తెలుగు కథలు. మరిన్ని త్వరలో.",
+   "en": "Telugu stories told in 3D. More coming soon."
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "hyderabad-history",
+  "slug": "hyderabad-history",
+  "status": "published",
+  "format": "short",
+  "category": "stories",
+  "featured": false,
+  "title": {
+   "te": "గోల్కొండ, చార్మినార్ — హైదరాబాద్ చరిత్ర",
+   "en": "Golconda, Charminar — Hyderabad history"
+  },
+  "ytId": "OKxoqApnwNk",
+  "igUrl": "https://www.instagram.com/bhoothaddam_3d",
+  "summary": {
+   "te": "హైదరాబాద్ చారిత్రక కట్టడాల రీల్స్.",
+   "en": "Reels on Hyderabad's historic monuments."
+  },
+  "facts": [],
+  "sources": []
+ },
+ {
+  "id": "alcohol",
+  "slug": "alcohol-in-the-body",
+  "status": "coming",
+  "format": "short",
+  "category": "body",
+  "featured": false,
+  "title": {
+   "te": "మద్యం తాగితే శరీరంలో ఏమవుతుంది?",
+   "en": "What happens when you drink alcohol?"
+  },
+  "ytId": "",
+  "igUrl": "",
+  "summary": {
+   "te": "త్వరలో: ఒక సిప్ నుంచి మెదడు వరకు ప్రయాణం.",
+   "en": "Coming soon: the journey from one sip to the brain."
+  },
+  "facts": [],
+  "sources": []
+ }
 ]
