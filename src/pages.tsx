@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type PointerEvent as RPE, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as RPE, type ReactNode } from 'react';
 import { site, videos, cats, catLabel, fmt, Link, Lens, useLang, type Video, type L } from './lib';
 import LensStage from './LensStage';
 import { ding, whistle } from './sound';
@@ -88,10 +88,32 @@ export function VideoCard({ v }: { v: Video }) {
   );
 }
 
+/* Instagram embed: the official embed.js renders the post in place. Loaded lazily, only
+   on pages that use it — the rest of the site never downloads it. If IG's script fails,
+   the blockquote falls back to a plain "View this post on Instagram" link. */
+function IgEmbed({ url }: { url: string }) {
+  useEffect(() => {
+    const w = window as unknown as { instgrm?: { Embeds: { process: () => void } } };
+    if (w.instgrm) { w.instgrm.Embeds.process(); return; }
+    const s = document.createElement('script');
+    s.src = 'https://www.instagram.com/embed.js'; s.async = true;
+    s.onload = () => w.instgrm?.Embeds.process();
+    document.body.appendChild(s);
+  }, [url]);
+  return (
+    <div className="embed ig w916">
+      <blockquote className="instagram-media" data-instgrm-permalink={url} data-instgrm-version="14">
+        <a href={url} target="_blank" rel="noopener">View this post on Instagram</a>
+      </blockquote>
+    </div>
+  );
+}
+
 function Embed({ v }: { v: Video }) {
   const { t, l } = useLang(); const [on, setOn] = useState(false); const wide = v.format === 'long';
   const cls = `embed ${wide ? 'w169' : 'w916'}`;
   if (v.status === 'coming') return <div className={`${cls} ph`}><Lens size={54} /><p>{t('త్వరలో వస్తుంది', 'Coming soon')}</p></div>;
+  if (v.embed === 'instagram' && v.igUrl) return <IgEmbed url={v.igUrl} />;
   if (!v.ytId) return (
     <div className={`${cls} ph`}>{v.still ? <img className="still" src={v.still} alt="" /> : <Lens size={54} />}
       <a className="btn primary" href={v.igUrl || site.instagram} target="_blank" rel="noopener">{t('Instagramలో చూడండి', 'Watch on Instagram')}</a></div>

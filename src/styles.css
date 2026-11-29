@@ -66,6 +66,9 @@ section{padding:52px 0}h2{font-size:clamp(1.4rem,3.4vw,2rem);margin:28px 0 14px}
 .embed iframe,.embed-btn{position:absolute;inset:0;width:100%;height:100%;border:0;background:none;padding:0}.embed-btn img{width:100%;height:100%;object-fit:cover}
 .play{position:absolute;inset:0;margin:auto;width:68px;height:68px;border-radius:50%;background:var(--amber);color:var(--on-amber);display:grid;place-items:center;font-size:1.4rem;padding-left:4px}
 .embed.ph{display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:20px}
+/* instagram embed: IG sizes its own iframe — no fixed aspect ratio, no border.
+   min-height holds the frame's shape while embed.js loads, so the page doesn't jump. */
+.embed.ig{aspect-ratio:auto;background:transparent;border:0;min-height:600px}.embed.ig blockquote{width:100%!important;margin:0!important;min-width:0!important}
 /* panels */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;margin:20px 0}.big-p{padding:clamp(20px,4vw,36px)}.center-p{text-align:center}.center-p .row{justify-content:center}
 .two{display:grid;gap:16px}@media(min-width:760px){.two{grid-template-columns:1fr 1fr}}.two .panel{margin:0}.more{color:var(--amber);font-weight:600}
@@ -143,15 +146,13 @@ main{counter-reset:sec}
  .collage.rel .card{grid-column:span 4}.collage.rel .card:nth-child(2){margin-top:30px}}
 /* video page: the lens cutaway frames the embed */
 .lensframe{position:relative;max-width:420px}.lensframe .embed{position:relative;z-index:1;transform:rotate(-1deg)}
-.lensframe::before{content:"";position:absolute;width:82%;aspect-ratio:1;right:-20%;top:-9%;border:9px solid var(--amber);border-radius:50%;background:color-mix(in srgb,var(--violet) 16%,transparent);z-index:0}
-.lensframe::after{content:"";position:absolute;width:84px;height:16px;right:-26%;top:62%;background:var(--amber);border-radius:10px;transform:rotate(48deg);transform-origin:left center;z-index:0}
+/* lens ring, fixed size (29 Nov 2026): it used to be 82% of the frame width, so whenever the embed
+   had no height yet (IG iframe still loading, or a short 16:9 poster) the ring exploded to ~295px
+   and covered the title. A fixed 200px ring can never do that — it fits a 16:9 poster exactly. */
+.lensframe::before{content:"";position:absolute;width:200px;height:200px;right:-10px;top:-10px;border:9px solid var(--amber);border-radius:50%;background:color-mix(in srgb,var(--violet) 16%,transparent);z-index:0}
+.lensframe::after{content:"";position:absolute;width:84px;height:16px;right:-14px;top:158px;background:var(--amber);border-radius:10px;transform:rotate(48deg);transform-origin:left center;z-index:0}
 .lf-note{position:absolute;left:-6px;bottom:-34px;font-size:1.4rem;transform:rotate(-3deg)}
-/* lens fix (29 Nov 2026): the ring is 82% of the frame width, so on a short 16:9 poster it hangs
-   below the poster into the title, and on mobile it bleeds off the right edge of the screen.
-   16:9 posters: keep the ring inside the frame. Mobile: same, and hide the handle. */
-.lensframe:has(.embed.w169)::before{width:56%;right:0;top:0}
-.lensframe:has(.embed.w169)::after{display:none}
-@media(max-width:859px){.lensframe::before{width:56%;right:0;top:0}.lensframe::after{display:none}.lf-note{left:2px;bottom:-30px}}
+@media(max-width:859px){.lensframe::after{display:none}.lf-note{left:2px;bottom:-30px}}
 .fact{position:relative;padding-top:30px}.fact .ann{position:absolute;top:6px;right:12px;font-size:1.2rem;transform:rotate(3deg)}
 /* suggest: notebook page */
 .notebook{position:relative;padding:34px 24px 34px 62px;border-radius:6px;background:#f6f1e4;color:#1b1b1b;box-shadow:0 16px 40px rgba(0,0,0,.4);transform:rotate(-.6deg);

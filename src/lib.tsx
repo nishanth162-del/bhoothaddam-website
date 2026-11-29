@@ -7,6 +7,7 @@ export type L = { te: string; en: string };
 export type Video = {
   id: string; slug: string; status: 'published' | 'coming'; format: 'short' | 'long'; category: string;
   featured?: boolean; still?: string; title: L; ytId: string; igUrl: string; igViews?: number; summary: L;
+  embed?: 'instagram' | 'youtube'; // which player the video page uses; default youtube. instagram = the IG post itself.
   facts: { value: string; unit: string; label: L }[]; sources: { name: string; url: string }[]; note?: L;
 };
 export const videos = raw as Video[];
