@@ -26,6 +26,10 @@ export const handleAdminSummary = adminOnly('summary', async (_ctx, { store }) =
 export const handleAdminSignups = adminOnly('signups', async (_ctx, { store }) => {
   const signups = await store.listSignups(); return { status: 200, json: { ok: true, count: signups.length, signups } };
 });
+export const handleAdminOrders = adminOnly('orders', async (_ctx, { pay }) => {
+  const r = pay ? await pay.listOrders() : { orders: [], paidCount: 0, paidPaise: 0 };
+  return { status: 200, json: { ok: true, count: r.orders.length, ...r } };
+});
 export const handleAdminUsers = adminOnly('users', async (_ctx, { store }) => {
   const users = await store.listUsers(); return { status: 200, json: { ok: true, count: users.length, users } };
 });

@@ -38,6 +38,7 @@ Rules: never print or commit secrets. Secrets go only in Render → `bhoothaddam
 5. Check: `/lesson/m1-l1` plays for anyone (free preview); a paid lesson plays only for a user with access, with their email watermark.
 
 ## D. Go live (only when the owner says go)
+0. Render → `bhoothaddam-waitlist-api` → `PAYMENTS_OPEN=true` (server switch; until then `POST /api/orders` answers 503 even with live keys). The site flag `paymentsOpen` must ALSO be flipped (step 4).
 1. Razorpay account activation (KYC) approved.
 2. Razorpay **Live mode** → generate live keys → put them on Render replacing the test ones (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`).
 3. Live-mode webhook (same URL + events) with its own new secret → `RAZORPAY_WEBHOOK_SECRET` on Render.

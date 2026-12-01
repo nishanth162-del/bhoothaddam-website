@@ -3,14 +3,14 @@ import express from 'express';
 import cors from 'cors';
 import { createStore } from './store.js';
 import { createMailer, createGoogleVerifier, createBunnyEmbed, createR2Video } from './providers.js';
-import { parseAdmins, handleAdminSummary, handleAdminSignups, handleAdminUsers, handleAdminAccess } from './admin.js';
+import { parseAdmins, handleAdminSummary, handleAdminSignups, handleAdminUsers, handleAdminAccess, handleAdminOrders } from './admin.js';
 import { loadCatalog, loadVideos, handleLessonStream, handleMaster, handleVariant, handleKey } from './lessons.js';
 import { createRateLimiter } from '../lib.js';
 import { createPayStore } from '../payments/store.js';
 import { createRazorpay } from '../payments/razorpay.js';
 import { loadPricing } from '../payments/pricing.js';
 import { handleCreateOrder, handleCancelOrder, handleWebhook, handleRestore, handleVerifyPayment } from '../payments/handlers.js';
-import { SESSION_TTL_MS, handleEmailStart, handleEmailVerify, handleGoogle, handleMe, handleUpdateMe, handleSignOut, handleEnrollment } from './handlers.js';
+import { SESSION_TTL_MS, handleEmailStart, handleEmailVerify, handleGoogle, handleMe, handleUpdateMe, handleSignOut, handleSignOutAll, handleListSessions, handleRevokeSession, handleEnrollment } from './handlers.js';
 
 export const COOKIE = 'bh_session';
 
@@ -38,6 +38,7 @@ export function sessionCookie(session, sameSite = process.env.COOKIE_SAMESITE ||
 export function createDeps({ pool, log }) {
   const deps = {
     store: createStore(pool), pay: createPayStore(pool), razorpay: createRazorpay(), pricing: loadPricing(),
+    paymentsOpen: /^(1|true|yes|on)$/i.test(process.env.PAYMENTS_OPEN || ''), // server-side go-live switch (default OFF)
     mailer: createMailer(), google: createGoogleVerifier(), log,
     admins: parseAdmins(), video: createBunnyEmbed(), r2: createR2Video({ ttlSec: 3600 }), catalog: loadCatalog(), videos: loadVideos(),
     limiters: {
@@ -48,7 +49,7 @@ export function createDeps({ pool, log }) {
     },
   };
   setInterval(() => Object.values(deps.limiters).forEach((l) => l.prune()), 10 * 60 * 1000).unref();
-  log.info(`accounts: email sign-in ${deps.mailer.ready ? 'ON' : 'OFF (no RESEND_API_KEY/MAIL_FROM)'}, Google sign-in ${deps.google.ready ? 'ON' : 'OFF (no GOOGLE_CLIENT_ID)'}, admins ${deps.admins.size}, lesson video R2 ${deps.r2.ready ? 'ON' : 'OFF (no R2_* env)'}${deps.video.ready ? ' + Bunny ON' : ''} (${Object.keys(deps.videos).length} mapped), payments ${deps.razorpay.ready ? `ON (${deps.razorpay.mode})${deps.razorpay.webhookReady ? '' : ', webhook OFF (no RAZORPAY_WEBHOOK_SECRET)'}` : 'OFF (no RAZORPAY_KEY_ID/SECRET)'}`);
+  log.info(`accounts: email sign-in ${deps.mailer.ready ? 'ON' : 'OFF (no RESEND_API_KEY/MAIL_FROM)'}, Google sign-in ${deps.google.ready ? 'ON' : 'OFF (no GOOGLE_CLIENT_ID)'}, admins ${deps.admins.size}, lesson video R2 ${deps.r2.ready ? 'ON' : 'OFF (no R2_* env)'}${deps.video.ready ? ' + Bunny ON' : ''} (${Object.keys(deps.videos).length} mapped), payments ${deps.razorpay.ready ? `keys ${deps.razorpay.mode}, orders ${deps.paymentsOpen ? 'OPEN' : 'CLOSED (PAYMENTS_OPEN off)'}${deps.razorpay.webhookReady ? '' : ', webhook OFF (no RAZORPAY_WEBHOOK_SECRET)'}` : 'OFF (no RAZORPAY_KEY_ID/SECRET)'}`);
   return deps;
 }
 
@@ -88,7 +89,12 @@ export function accountsRouter({ pool, allowed, log, deps: given }) {
   r.post('/auth/email/verify', async (req, res) => send(res, await handleEmailVerify(ctx(req), deps)));
   r.post('/auth/google', async (req, res) => send(res, await handleGoogle(ctx(req), deps)));
   r.post('/auth/signout', async (req, res) => send(res, await handleSignOut(ctx(req), deps)));
+  r.post('/auth/signout-all', async (req, res) => send(res, await handleSignOutAll(ctx(req), deps)));
+  r.get('/sessions', async (req, res) => send(res, await handleListSessions(ctx(req), deps)));
+  r.post('/sessions/:id/revoke', async (req, res) => send(res, await handleRevokeSession({ ...ctx(req), sessionId: req.params.id }, deps)));
   r.get('/me', async (req, res) => send(res, await handleMe(ctx(req), deps)));
+  // What the site may show. No secrets: just which features are switched on server-side.
+  r.get('/config', (_req, res) => res.json({ ok: true, paymentsOpen: !!(deps.paymentsOpen && deps.razorpay?.ready), emailSignIn: !!deps.mailer?.ready, googleSignIn: !!deps.google?.ready }));
   r.patch('/me', async (req, res) => send(res, await handleUpdateMe(ctx(req), deps)));
   r.get('/enrollment/:courseId', async (req, res) => send(res, await handleEnrollment({ ...ctx(req), courseId: req.params.courseId }, deps)));
   r.post('/lessons/:id/stream', async (req, res) => send(res, await handleLessonStream({ ...ctx(req), lessonId: req.params.id }, deps)));
@@ -103,6 +109,7 @@ export function accountsRouter({ pool, allowed, log, deps: given }) {
   r.get('/admin/summary', async (req, res) => send(res, await handleAdminSummary(ctx(req), deps)));
   r.get('/admin/signups', async (req, res) => send(res, await handleAdminSignups(ctx(req), deps)));
   r.get('/admin/users', async (req, res) => send(res, await handleAdminUsers(ctx(req), deps)));
+  r.get('/admin/orders', async (req, res) => send(res, await handleAdminOrders(ctx(req), deps)));
   r.post('/admin/access', async (req, res) => send(res, await handleAdminAccess(ctx(req), deps)));
   return r;
 }

@@ -18,7 +18,7 @@ const checkoutSig = (orderId, paymentId) => crypto.createHmac('sha256', KEY_SECR
 const silent = { info() {}, warn() {}, error() {} };
 const sign = (raw) => crypto.createHmac('sha256', SECRET).update(raw).digest('hex');
 
-async function setup({ razorpayReady = true, remotePayments = {} } = {}) {
+async function setup({ razorpayReady = true, remotePayments = {}, paymentsOpen = true } = {}) {
   const store = createMemoryStore();
   const pay = createMemoryPayStore(store);
   const sent = []; const created = [];
@@ -30,9 +30,10 @@ async function setup({ razorpayReady = true, remotePayments = {} } = {}) {
     async createOrder(o) { created.push(o); return `order_TEST${String(++rz).padStart(8, '0')}`; },
     async fetchPayment(id) { if (remotePayments[id]) return remotePayments[id]; const e = new Error('not found'); e.status = 400; throw e; },
     async fetchOrderPayments(id) { return Object.values(remotePayments).filter((p) => p.order_id === id); },
+    async capturePayment(id, amount) { const p = remotePayments[id]; if (!p || p.status !== 'authorized' || p.amount !== amount || p.noCapture) { const e = new Error('capture failed'); e.status = 400; throw e; } p.status = 'captured'; return p; },
   };
   const deps = {
-    store, pay, razorpay, pricing: loadPricing(), log: silent, admins: new Set(['boss@bh.in']),
+    store, pay, razorpay, pricing: loadPricing(), paymentsOpen, log: silent, admins: new Set(['boss@bh.in']),
     mailer: { ready: true, async sendLoginCode(m) { sent.push(m); } }, google: { ready: false },
     limiters: { ip: createRateLimiter({ max: 1000 }), email: createRateLimiter({ max: 1000 }), restore: createRateLimiter({ max: 3 }), webhook: createRateLimiter({ max: 1000 }) },
     catalog: loadCatalog(), videos: {}, video: { ready: false }, r2: { ready: false },
@@ -186,13 +187,73 @@ test('verify-payment: missing fields 400; bad signature 400 and NOT paid; good +
   assert.equal(s.store._ents.filter((e) => e.source === 'payment').length, 1);
 });
 
-test('verify-payment: authorized-but-not-captured stays payment_pending (webhook settles it)', async (t) => {
+test('verify-payment: authorized + capture refused stays payment_pending (webhook settles it)', async (t) => {
   const remote = {};
   const s = await setup({ remotePayments: remote }); t.after(s.close);
   await s.signIn('ravi', 'ravi@x.com');
   const oid = (await s.call('ravi', 'POST', '/orders', { productId: 'course' })).json.checkout.order_id; const pid = 'pay_AUTHONLY0001';
-  remote[pid] = { id: pid, order_id: oid, amount: 49900, status: 'authorized' };
+  remote[pid] = { id: pid, order_id: oid, amount: 49900, status: 'authorized', noCapture: true };
   const v = await s.call('ravi', 'POST', '/verify-payment', { razorpay_order_id: oid, razorpay_payment_id: pid, razorpay_signature: checkoutSig(oid, pid) });
   assert.deepEqual([v.status, v.json.state], [200, 'payment_pending']);
   assert.equal(s.store._ents.length, 0);
+});
+
+test('server switch: PAYMENTS_OPEN off → no new orders, but verify/webhook still honour a payment in flight', async (t) => {
+  const remote = {};
+  const open = await setup({ remotePayments: remote }); t.after(open.close);
+  await open.signIn('ravi', 'ravi@x.com');
+  const oid = (await open.call('ravi', 'POST', '/orders', { productId: 'course' })).json.checkout.order_id;
+  const closed = await setup({ paymentsOpen: false }); t.after(closed.close);
+  await closed.signIn('ravi', 'ravi@x.com');
+  const r = await closed.call('ravi', 'POST', '/orders', { productId: 'course' });
+  assert.deepEqual([r.status, r.json.error], [503, 'Payments are not open yet.']);
+  assert.equal(closed.created.length, 0, 'no Razorpay order when closed');
+  // the in-flight order on the open server can still be fulfilled by its webhook even if orders were then closed
+  assert.equal((await open.hook(open.captured(oid, 49900))).json.result, 'granted');
+});
+
+test('GET /api/config tells the site what is switched on (no secrets)', async (t) => {
+  const s = await setup({ paymentsOpen: false }); t.after(s.close);
+  const c = await s.call('anon', 'GET', '/config');
+  assert.deepEqual(c.json, { ok: true, paymentsOpen: false, emailSignIn: true, googleSignIn: false });
+});
+
+test('instant access: an AUTHORIZED payment is captured by verify (exact amount only) and the course unlocks at once', async (t) => {
+  const remote = {};
+  const s = await setup({ remotePayments: remote }); t.after(s.close);
+  await s.signIn('ravi', 'ravi@x.com');
+  const oid = (await s.call('ravi', 'POST', '/orders', { productId: 'course' })).json.checkout.order_id; const pid = 'pay_AUTHCAPT0001';
+  remote[pid] = { id: pid, order_id: oid, amount: 49900, status: 'authorized' };
+  const v = await s.call('ravi', 'POST', '/verify-payment', { razorpay_order_id: oid, razorpay_payment_id: pid, razorpay_signature: checkoutSig(oid, pid) });
+  assert.deepEqual([v.status, v.json.state], [200, 'enrolled']);
+  assert.equal(remote[pid].status, 'captured');
+  // wrong-amount authorization is never captured
+  const s2 = await setup({ remotePayments: remote }); t.after(s2.close);
+  await s2.signIn('eve', 'eve@x.com');
+  const oid2 = (await s2.call('eve', 'POST', '/orders', { productId: 'course' })).json.checkout.order_id; const pid2 = 'pay_WRONGAMT0001';
+  remote[pid2] = { id: pid2, order_id: oid2, amount: 100, status: 'authorized' };
+  const v2 = await s2.call('eve', 'POST', '/verify-payment', { razorpay_order_id: oid2, razorpay_payment_id: pid2, razorpay_signature: checkoutSig(oid2, pid2) });
+  assert.equal(v2.json.state, 'payment_pending'); assert.equal(remote[pid2].status, 'authorized');
+});
+
+test('webhook payment.authorized → captured (then payment.captured fulfils)', async (t) => {
+  const remote = {};
+  const s = await setup({ remotePayments: remote }); t.after(s.close);
+  await s.signIn('ravi', 'ravi@x.com');
+  const oid = (await s.call('ravi', 'POST', '/orders', { productId: 'course' })).json.checkout.order_id; const pid = 'pay_WHAUTH000001';
+  remote[pid] = { id: pid, order_id: oid, amount: 49900, status: 'authorized' };
+  assert.equal((await s.hook({ event: 'payment.authorized', payload: { payment: { entity: { ...remote[pid] } } } })).status, 200);
+  assert.equal(remote[pid].status, 'captured');
+  assert.equal((await s.hook(s.captured(oid, 49900, pid))).json.result, 'granted');
+});
+
+test('admin orders: admins only; shows buyer, amount, status and paid revenue', async (t) => {
+  const s = await setup(); t.after(s.close);
+  await s.signIn('ravi', 'ravi@x.com'); await s.signIn('boss', 'boss@bh.in');
+  const o = (await s.call('ravi', 'POST', '/orders', { productId: 'course' })).json;
+  await s.hook(s.captured(o.checkout.order_id, 49900));
+  assert.equal((await s.call('ravi', 'GET', '/admin/orders')).status, 403);
+  const r = await s.call('boss', 'GET', '/admin/orders');
+  assert.equal(r.status, 200); assert.equal(r.json.paidCount, 1); assert.equal(r.json.paidPaise, 49900);
+  assert.equal(r.json.orders[0].email, 'ravi@x.com'); assert.equal(r.json.orders[0].status, 'paid');
 });

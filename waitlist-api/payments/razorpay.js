@@ -41,6 +41,8 @@ export function createRazorpay({ keyId = process.env.RAZORPAY_KEY_ID, keySecret 
     /** Returns Razorpay's order id. Amount in paise. */
     async createOrder({ amount, receipt, notes }) { return (await call('POST', '/orders', { amount, currency: 'INR', receipt, notes })).id; },
     fetchPayment: (id) => call('GET', `/payments/${encodeURIComponent(id)}`),
+    /** Capture an authorized payment (needed when the account isn't on auto-capture). Amount must equal the authorized amount. */
+    capturePayment: (id, amount) => call('POST', `/payments/${encodeURIComponent(id)}/capture`, { amount, currency: 'INR' }),
     async fetchOrderPayments(orderId) { return (await call('GET', `/orders/${encodeURIComponent(orderId)}/payments`)).items || []; },
   };
 }

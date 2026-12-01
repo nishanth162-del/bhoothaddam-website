@@ -44,6 +44,12 @@ export function createMemoryPayStore(accounts) {
       return !!o;
     },
     async cancelOpen({ orderId, userId }) { const o = orders.find((x) => x.id === orderId && x.user_id === userId && x.status === 'created'); if (o) o.status = 'expired'; return !!o; },
+    async listOrders() {
+      const users = accounts._users;
+      const rows = [...orders].reverse().map((o) => ({ ...o, email: users.find((u) => u.id === o.user_id)?.email }));
+      const paid = orders.filter((o) => o.status === 'paid');
+      return { orders: rows, paidCount: paid.length, paidPaise: paid.reduce((s, o) => s + o.amount_paise, 0) };
+    },
     async latestOrderFor(userId, courseId) {
       const products = Object.entries(PRODUCT_COURSES).filter(([, cs]) => cs.includes(courseId)).map(([p]) => p);
       const o = orders.filter((x) => x.user_id === userId && products.includes(x.product_id)).at(-1);

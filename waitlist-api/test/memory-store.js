@@ -28,11 +28,26 @@ export function createMemoryStore({ waitlist = {}, lessonKeys = {} } = {}) {
       return { ...u };
     },
     async updateUser(uid, { name, whatsapp }) { const u = users.find((x) => x.id === uid); if (name != null) u.name = name; if (whatsapp != null) u.whatsapp = whatsapp; return { ...u }; },
-    async createSession({ userId, tokenHash, expiresAt }) { sessions.push({ user_id: userId, token_hash: tokenHash, expires_at: +expiresAt, revoked_at: null }); },
+    async createSession({ userId, tokenHash, expiresAt, userAgent }) { sessions.push({ id: `00000000-0000-4000-9000-${String(sessions.length + 1).padStart(12, '0')}`, seq: sessions.length, user_id: userId, token_hash: tokenHash, expires_at: +expiresAt, revoked_at: null, created_at: now(), user_agent: userAgent }); },
     async getSessionUser(tokenHash) {
       const s = sessions.find((x) => x.token_hash === tokenHash && !x.revoked_at && x.expires_at > now());
       return s ? { ...users.find((u) => u.id === s.user_id) } : null;
     },
+    async touchSession(tokenHash, ttlSec) {
+      const s = sessions.find((x) => x.token_hash === tokenHash && !x.revoked_at && x.expires_at > now());
+      if (!s || s.expires_at >= now() + ttlSec * 1000 - 86400e3 || (s.created_at ?? now()) < now() - 180 * 86400e3) return false;
+      s.expires_at = now() + ttlSec * 1000; return true;
+    },
+    async listSessions(userId, currentHash) {
+      return sessions.filter((s) => s.user_id === userId && !s.revoked_at && s.expires_at > now()).sort((a, b) => b.expires_at - a.expires_at || b.seq - a.seq)
+        .map((s) => ({ id: s.id, created_at: s.created_at, expires_at: s.expires_at, user_agent: s.user_agent, current: s.token_hash === currentHash }));
+    },
+    async enforceDeviceLimit(userId, max) {
+      const act = sessions.filter((s) => s.user_id === userId && !s.revoked_at && s.expires_at > now()).sort((a, b) => b.expires_at - a.expires_at || b.seq - a.seq);
+      act.slice(max).forEach((s) => { s.revoked_at = now(); }); return Math.max(0, act.length - max);
+    },
+    async revokeAllSessions(userId) { const a = sessions.filter((s) => s.user_id === userId && !s.revoked_at); a.forEach((s) => { s.revoked_at = now(); }); return a.length; },
+    async revokeSessionById(userId, sid) { const a = sessions.filter((s) => s.user_id === userId && s.id === sid && !s.revoked_at); a.forEach((s) => { s.revoked_at = now(); }); return a.length; },
     async revokeSession(tokenHash) { sessions.filter((s) => s.token_hash === tokenHash).forEach((s) => { s.revoked_at = now(); }); },
     async waitlistProducts(whatsapp) { return whatsapp && waitlist[whatsapp] ? [waitlist[whatsapp]] : []; },
     _ents: ents,

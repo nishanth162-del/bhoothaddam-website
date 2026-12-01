@@ -1,6 +1,6 @@
 // Video delivery contract. Course videos are NEVER files in this repo or on this site.
 // The page asks for a stream; the SERVER decides (POST /api/lessons/:id/stream, see ENROLLMENT-CONTRACT.md §5).
-import { auth, api } from './auth';
+import { auth, api, markSessionExpired } from './auth';
 
 export type StreamResult =
   | { status: 'ready'; kind: 'embed' | 'hls'; url: string; expiresAt: number } // short-lived signed URL
@@ -16,6 +16,7 @@ export async function getLessonStream(lessonId: string): Promise<StreamResult> {
     const r = await api<StreamResult>(`/lessons/${encodeURIComponent(lessonId)}/stream`, { method: 'POST', body: {} });
     const j = r.json as (StreamResult & { ok?: boolean }) | null;
     if (r.status !== 200 || !j) return { status: 'error' };
+    if (j.status === 'needs_signin' && auth.getUser()) markSessionExpired(); // we thought they were signed in: the session ended
     if (j.status === 'ready') { (j.kind === 'embed' ? assertEmbedUrl : assertStreamUrl)(j.url); return { status: 'ready', kind: j.kind, url: j.url, expiresAt: j.expiresAt }; }
     return { status: j.status };
   } catch { return { status: 'error' }; }

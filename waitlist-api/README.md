@@ -165,3 +165,15 @@ Implements ENROLLMENT-CONTRACT §1–4. Prices come only from `src/data/site.jso
 Tables (`migrations/005_orders.sql`): `orders`, `audit_log` (grant / revoke / order / payment / restore events, append-only), entitlements unique per `(order_id, course_id)` so a bundle grants two. Also revokes Supabase anon/authenticated table privileges (RLS was already on with no policies).
 Env (Render): `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` — TEST keys (`rzp_test_…`). Razorpay dashboard → Webhooks → URL `https://api.bhoothaddam.in/api/webhooks/razorpay`, events `payment.captured`, `order.paid`, `payment.failed`, same secret.
 Site: `site.json → paymentsOpen: false` keeps the waitlist. `true` shows Pay now (signed in) → Razorpay → polls the server ~2 min. Nothing is unlocked by the browser.
+
+## Go-live switch + sessions (Dec 2026)
+- **`PAYMENTS_OPEN`** (Render env, default off): server-side switch. Off → `POST /api/orders` / `create-order` answer 503 "Payments are not open yet", even with live keys, so nobody can buy by calling the API directly. Verify-payment, webhook and restore-access always stay on, so a payment already in flight is honoured. Go-live = `PAYMENTS_OPEN=true` on Render **and** `paymentsOpen: true` in `src/data/site.json`.
+- **`GET /api/config`** → `{ paymentsOpen, emailSignIn, googleSignIn }` (no secrets). The site shows the email-code form automatically once `RESEND_API_KEY` + `MAIL_FROM` are set — no site.json change needed.
+- **Sliding sessions:** `GET /api/me` extends the session to 30 days from now (at most once a day) and re-issues the cookie; never past 180 days from sign-in; revoked/expired sessions never come back.
+- Site: a signed-in action that gets 401 → "Your session ended…" on `/login`, then back to the same page (`?next=`). A request slower than 3 s shows "Waking up the server, one moment…"; course pages ping `/api/config` on open to wake the API early.
+
+## Instant access, devices, sign-out, admin orders (Dec 2026)
+- **Instant access:** `verify-payment` (and the webhook's `payment.authorized`) captures an authorized payment immediately — only for the order's exact server-side amount — then grants access in the same transaction. No waiting for Razorpay auto-capture.
+- **Max 4 devices:** a 5th sign-in signs out the least recently used session. `GET /api/sessions` (device label + date, no tokens), `POST /api/sessions/:id/revoke`, `POST /api/auth/signout-all`.
+- **Sign out:** the session row is revoked and the HttpOnly cookie cleared; the site also forgets the account locally (header hint, notes) and turns off Google's auto-select.
+- **Admin → Orders:** `GET /api/admin/orders` — buyer, product, amount, status, Razorpay payment id, plus paid revenue.
