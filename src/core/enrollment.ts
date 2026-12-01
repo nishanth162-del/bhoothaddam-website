@@ -76,7 +76,14 @@ export const setPreviewState = (courseId: string, s: EnrollmentState | null) => 
 export function useEnrollment(courseId: string) {
   const [state, setState] = useState<EnrollmentState>('not_enrolled');
   const refresh = useCallback(() => { if (courseId) void enrollment.confirm(courseId).then(setState); }, [courseId]);
-  useEffect(() => { refresh(); addEventListener('bh-enroll', refresh); return () => removeEventListener('bh-enroll', refresh); }, [refresh]);
+  useEffect(() => {
+    refresh(); addEventListener('bh-enroll', refresh);
+    // Another tab signed out (its sign-out clears the waitlist markers) → re-ask here too, so this tab
+    // doesn't keep showing account state for a session that no longer exists.
+    const onStorage = (e: StorageEvent) => { if (e.key?.startsWith('bh-waitlist:')) refresh(); };
+    addEventListener('storage', onStorage);
+    return () => { removeEventListener('bh-enroll', refresh); removeEventListener('storage', onStorage); };
+  }, [refresh]);
   return { state, refresh };
 }
 
