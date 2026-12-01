@@ -106,11 +106,24 @@ const reasonFor = (status: number, error = ''): AuthError =>
     : status === 401 ? (/expired|already used|new code/i.test(error) ? 'expired' : 'wrong_code') : 'network';
 
 /**
+ * Browser-local waitlist markers (`bh-waitlist:<course>`). The server owns the real signup; these only decide
+ * what a browser shows. They must not outlive the account's session — otherwise a logged-out browser keeps
+ * showing "You're on the waitlist" for an account that is no longer signed in.
+ */
+const clearWaitlistFlags = () => {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('bh-waitlist:')) localStorage.removeItem(k);
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith('bh-waitlist:')) sessionStorage.removeItem(k);
+  } catch { /* ignore */ }
+};
+
+/**
  * Forget the account in THIS browser: the header hint, the expired note, preview overrides, and Google's
  * "auto-select this account" so the next visit doesn't silently sign the same person back in.
  * Language / theme / sound preferences are kept (they aren't about the account).
  */
 function forgetAccountLocally() {
+  clearWaitlistFlags();
   try {
     for (const k of Object.keys(localStorage)) if (k === ME_KEY || k.startsWith('bh-preview')) localStorage.removeItem(k);
     for (const k of Object.keys(sessionStorage)) if (k.startsWith('bh-session') || k.startsWith('bh-preview')) sessionStorage.removeItem(k);
@@ -133,11 +146,11 @@ function createApiProvider(): AuthProvider {
   };
   const guard = async (f: () => Promise<SignInResult>): Promise<SignInResult> => { try { return await f(); } catch { return { ok: false, reason: 'network' }; } };
   // A signed-in action got 401: the session is over. Sign out locally and let /login explain.
-  onUnauthorized = () => { if (s.user) { markSessionExpired(); s.set(null); window.dispatchEvent(new Event('bh-enroll')); } };
+  onUnauthorized = () => { if (s.user) { markSessionExpired(); clearWaitlistFlags(); s.set(null); window.dispatchEvent(new Event('bh-enroll')); } };
   // "Who am I?" once on load. 401 = signed out; if this browser WAS signed in (header hint), the session expired.
   const hadHint = !!readMe();
   void api<{ user: User }>('/me').then(({ status, json }) => {
-    if (status === 401 && hadHint) markSessionExpired(false); // just note it; public pages stay open, /login will explain
+    if (status === 401 && hadHint) { markSessionExpired(false); clearWaitlistFlags(); } // the session ended; its browser markers go with it
     s.set(status === 200 && json?.user ? json.user : null);
   }).catch(() => s.set(null))
     .finally(() => window.dispatchEvent(new Event('bh-enroll'))); // enrollment hooks re-ask now that we know who this is
