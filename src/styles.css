@@ -177,4 +177,3 @@ main{counter-reset:sec}
 .signin-btn{display:inline-flex;align-items:center;font-weight:600;font-size:.9rem;color:var(--text);white-space:nowrap}.signin-btn:hover{border-color:var(--amber);color:var(--amber)}
 .me-btn{display:inline-flex;align-items:center;justify-content:center;padding:0;width:38px}.me-dot{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--amber);color:var(--on-amber);font-weight:700;font-size:.9rem}
 .login{text-align:center}.login .form{text-align:left}.login .gsi{display:flex;justify-content:center;min-height:44px}.login .optional{text-align:left;margin-top:28px}
-@media(max-width:1060px){.nav-soc{display:none}} /* room for the Sign in button; handles stay in the footer and hero */

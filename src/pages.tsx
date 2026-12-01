@@ -146,7 +146,7 @@ export function Home() {
   const { t, l } = useLang();
   const pub = videos.filter((v) => v.status === 'published');
   const latest = pub[0];
-  const longForm = videos.find((v) => v.format === 'long')!;
+  const longForm = videos.find((v) => v.format === 'long' && v.slug !== latest?.slug); // never repeat the 'Fresh off the render' video
   const featured = pub.filter((v) => v.featured).slice(0, 6);
   const hi = site.highlights as { value: string; label: L; note?: L }[];
   return (
@@ -191,17 +191,17 @@ export function Home() {
         </ol>
       </Section>
 
-      <Section title={t('పెద్ద కథ', 'The long one')}>
+      {longForm && <Section title={t('పెద్ద కథ', 'The long one')}>
         <div className="longcard lensy">
           <div>
-            <small className="tag">{t('నా మొదటి లాంగ్-ఫార్మ్ · త్వరలో', 'My first long-form · coming soon')}</small>
+            <small className="tag">{t('తర్వాతి లాంగ్-ఫార్మ్ · త్వరలో', 'Next long-form · coming soon')}</small>
             <h3 className="big">{l(longForm.title)}</h3>
             <p className="muted">{l(longForm.summary)}</p>
             <ul className="journey"><li>{t('లారీలు', 'Lorries')}</li><li>{t('పాత్రలు', 'Vessels')}</li><li>{t('హాల్', 'Hall')}</li><li>{t('సేవ', 'Seva')}</li></ul>
             <div className="row"><a className="btn primary" {...YT}>{t('YouTubeలో సబ్‌స్క్రైబ్', 'Subscribe on YouTube')}</a><Link to={`/v/${longForm.slug}`} className="btn ghost">{t('మరింత', 'More')}</Link></div>
           </div>
         </div>
-      </Section>
+      </Section>}
 
       <Section title={t('మీ ప్రొడక్ట్ ఉందా? భూతద్దం పెడదాం.', 'Got a product? Let me zoom into it.')} sub={t('బ్రాండ్లు, పాఠశాలల కోసం — మీ ప్రాజెక్ట్ గురించి మాట్లాడదాం.', 'For brands and schools — let’s talk about your project.')}>
         <div className="two">
@@ -213,10 +213,6 @@ export function Home() {
       <Section title={t('నా డెస్క్ మీద ఉన్నవి', 'Pinned to my desk')}>
         <div className="collage">{featured.map((v) => <VideoCard key={v.id} v={v} />)}</div>
         <div className="row center"><Link to="/videos" className="btn ghost">{t('అన్ని వీడియోలు', 'All videos')}</Link></div>
-      </Section>
-
-      <Section title={t('ప్రతి వారం కొత్త వీడియోలు', 'New videos every week')}>
-        <Follow /><Stats />
       </Section>
 
       <Section title={t('తర్వాత దేన్ని జూమ్ చేయమంటారు?', 'What should I zoom into next?')} sub={t('మీ ప్రశ్న చెప్పండి — తర్వాతి వీడియో అదే కావచ్చు.', 'Send your question — it could be the next video.')}>

@@ -14,7 +14,9 @@ export async function handleCreateOrder({ token, body, ip }, deps) {
   if (body && (body.amount !== undefined || body.amount_paise !== undefined || body.price !== undefined)) return bad('Amount is set by the server.', 400);
   const productId = body?.productId;
   if (!PRODUCTS.includes(productId)) return bad('Unknown product.');
-  if (!razorpay.ready) return bad('Payments are not open yet.', 503);
+  // Server-side switch (Render env PAYMENTS_OPEN). The site's paymentsOpen only hides the button; THIS refuses orders.
+  // Verify, webhook and restore stay on so a payment already in flight is always honoured.
+  if (!deps.paymentsOpen || !razorpay.ready) return bad('Payments are not open yet.', 503);
   if (!limiters.ip.hit(`order:${ip}`)) return bad('Too many tries. Please wait a bit.', 429);
   try {
     const user = await currentUser(token, deps);
@@ -70,6 +72,14 @@ export async function handleWebhook({ raw, signature, ip }, deps) {
       log.info(`webhook ${evt.event} order=…${idTag(rzpOrder)} → ${r.result}`);
       return { status: 200, json: { ok: true, result: r.result } };
     }
+    if (evt.event === 'payment.authorized') {
+      const order = payment?.order_id ? await pay.findOrderByRzp(payment.order_id) : null;
+      if (order && order.status !== 'paid' && Number(payment.amount) === order.amount_paise) {
+        try { await razorpay.capturePayment(payment.id, order.amount_paise); log.info(`webhook authorized → captured order=…${idTag(payment.order_id)}`); }
+        catch (e) { log.warn(`webhook capture failed order=…${idTag(payment.order_id)}: ${e.message}`); }
+      }
+      return { status: 200, json: { ok: true } };
+    }
     if (evt.event === 'payment.failed') {
       if (payment?.order_id) await pay.markFailed({ razorpayOrderId: payment.order_id, paymentId: payment.id, reason: payment.error_description || payment.error_code });
       log.info(`webhook payment.failed order=…${idTag(payment?.order_id)}`);
@@ -102,8 +112,14 @@ export async function handleVerifyPayment({ token, body, ip }, deps) {
     const order = await pay.findOrderByRzp(orderId);
     if (!order || order.user_id !== user.id) return bad('Payment could not be verified.', 400);
     if (order.status === 'paid') return { status: 200, json: { ok: true, state: 'enrolled' } };
-    const p = await razorpay.fetchPayment(paymentId);
+    let p = await razorpay.fetchPayment(paymentId);
     if (p?.order_id !== orderId) return bad('Payment could not be verified.', 400);
+    // Instant access: if the money is only AUTHORIZED (account not on auto-capture), capture it now — but only for
+    // exactly the order's server-side amount. Never capture anything else.
+    if (p.status === 'authorized' && Number(p.amount) === order.amount_paise) {
+      try { p = await razorpay.capturePayment(paymentId, order.amount_paise); log.info(`verify captured order=…${idTag(orderId)}`); }
+      catch (e) { log.warn(`capture failed order=…${idTag(orderId)}: ${e.message}`); p = await razorpay.fetchPayment(paymentId).catch(() => p); }
+    }
     if (p.status !== 'captured') { log.info(`verify order=…${idTag(orderId)} payment ${p.status} (webhook will finish)`); return { status: 200, json: { ok: true, state: 'payment_pending' } }; }
     const r = await pay.fulfil({ razorpayOrderId: orderId, paymentId, amountPaise: p.amount, actor: 'checkout-verify' });
     log.info(`verify order=…${idTag(orderId)} → ${r.result}`);

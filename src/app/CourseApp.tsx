@@ -1,7 +1,7 @@
 import './app.css';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLang, usePath, site, Lens, go } from '../lib';
-import { useAuth, previewEnabled, api, type AuthError } from '../core/auth';
+import { useAuth, previewEnabled, api, getConfig, sessionWasExpired, isWaking, type AuthError } from '../core/auth';
 import { enrollment, useEnrollment, setPreviewState, startPayment, awaitSettled, PAYMENTS_OPEN, type EnrollmentState } from '../core/enrollment';
 import { courses, products, getCourse, getProduct, findLesson, money, priceOf, bundleRange, lp, stateKeyFor, type Product } from '../core/courses';
 import LessonPlayer from './LessonPlayer';
@@ -101,9 +101,10 @@ function StatusPanel({ state, product }: { state: EnrollmentState; product: Prod
 
 /** Payments open: pay through Razorpay, then poll the server until it confirms. The redirect proves nothing. */
 function PayPanel({ product, state }: { product: Product; state: EnrollmentState }) {
-  const { t } = useLang(); const { user } = useAuth(); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const { t } = useLang(); const { user, loading } = useAuth(); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const key = stateKeyFor(product);
   if (state === 'enrolled' || state === 'payment_pending') return null; // StatusPanel shows these
+  if (loading) return <button className="btn primary big" disabled>{t('ఆగండి…', 'Please wait…')}</button>; // still checking who this is
   if (!user) return <Link to={`/login?next=/checkout/${product.slug}`} className="btn primary big">{t('కొనడానికి సైన్ ఇన్ చేయండి', 'Sign in to buy')}</Link>;
   const pay = async () => {
     setBusy(true); setErr('');
@@ -111,6 +112,7 @@ function PayPanel({ product, state }: { product: Product; state: EnrollmentState
     if (r.ok) { setErr(''); if (r.state !== 'enrolled') await awaitSettled(key, () => window.dispatchEvent(new Event('bh-enroll'))); setBusy(false); return; }
     setBusy(false);
     if (r.reason === 'cancelled') return; // keep any "payment failed" message from inside the modal
+    if (r.reason === 'needs_signin') { go(`/login?next=/checkout/${product.slug}`); return; }
     setErr(r.reason === 'already' ? t('ఇది మీ దగ్గర ఇప్పటికే ఉంది.', 'You already have this.') : r.reason === 'unavailable' ? t('పేమెంట్లు ఇంకా తెరవలేదు.', 'Payments aren’t open yet.') : t('పేమెంట్ మొదలవలేదు. మళ్లీ ప్రయత్నించండి.', 'Could not start the payment. Please try again.'));
   };
   return (<div className="form nbf"><button className="btn primary big" disabled={busy} onClick={() => void pay()}>{busy ? t('ఆగండి…', 'Please wait…') : t('ఇప్పుడే చెల్లించండి', 'Pay now')}</button>
@@ -137,7 +139,7 @@ function Checkout({ slug }: { slug: string }) {
       <h1 className="h1s">{l(p.title)}</h1><PriceLine p={p} />
       {PAYMENTS_OPEN ? <>{['enrolled', 'payment_pending', 'payment_failed'].includes(state) && <StatusPanel state={state} product={p} />}<PayPanel product={p} state={state} /></> : <>
       <div className="coming"><b className="hand">{t('త్వరలో', 'coming soon')}</b><p className="muted">{t('పేమెంట్లు ఇంకా తెరవలేదు. పేరు, WhatsApp నంబర్ ఇవ్వండి — తెరిచిన వెంటనే చెబుతా. ఇప్పుడు డబ్బులు తీసుకోను.', 'Payments aren’t open yet. Leave your name and WhatsApp number and I’ll message you when they are. I’m not taking any money now.')}</p></div>
-      <StatusPanel state={state} product={p} />
+      {state !== 'not_enrolled' && <StatusPanel state={state} product={p} />}
       {via === 'email' && <p className="muted">{t('మీ ఇమెయిల్ యాప్ తెరుచుకుంది — పంపితే జాబితాలో చేరతారు.', 'Your email app opened — send that email to be added.')}</p>}
       {state === 'not_enrolled' && (
         <form onSubmit={submit} className="form nbf">
@@ -199,6 +201,9 @@ function GoogleButton({ onCredential }: { onCredential: (c: string) => void }) {
 
 function SignInLive() {
   const { t } = useLang(); const { startEmail, verifyEmail, signInWithGoogle } = useAuth();
+  // Email code is the backup to Google. It shows by itself once the server has an email sender (RESEND_API_KEY + MAIL_FROM).
+  const [emailOn, setEmailOn] = useState(site.emailSignIn || (import.meta.env.DEV && import.meta.env.VITE_EMAIL_SIGNIN === '1'));
+  useEffect(() => { void getConfig().then((c) => { if (c.emailSignIn) setEmailOn(true); }); }, []);
   const [email, setEmail] = useState(''); const [step, setStep] = useState<'email' | 'code'>('email');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const why = (r: AuthError) => r === 'invalid' ? t('సరైన వివరాలు ఇవ్వండి.', 'Please check what you typed.')
@@ -221,7 +226,7 @@ function SignInLive() {
   return (
     <div className="form nbf">
       <GoogleButton onCredential={google} />
-      {!(site.emailSignIn || (import.meta.env.DEV && import.meta.env.VITE_EMAIL_SIGNIN === '1')) ? null : step === 'email' ? (
+      {!emailOn ? null : step === 'email' ? (
         <form onSubmit={send} className="form">
           <label>Email<input className="field" name="email" type="email" required autoComplete="email" defaultValue={email} /></label>
           <button className="btn primary" disabled={busy}>{busy ? t('పంపుతున్నాం…', 'Sending…') : t('కోడ్ పంపండి', 'Email me a code')}</button>
@@ -236,6 +241,29 @@ function SignInLive() {
         </form>
       )}
       {err && <p className="err">{err}</p>}
+    </div>
+  );
+}
+
+type Device = { id: string; device: string; signedInAt: string; current: boolean };
+const whenD = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+/** Signed-in devices (max 4: a 5th sign-in signs out the least recently used). */
+function Devices() {
+  const { t } = useLang(); const { signOutEverywhere } = useAuth();
+  const [list, setList] = useState<Device[] | null>(null); const [max, setMax] = useState(4);
+  const load = useCallback(async () => { const r = await api<{ sessions: Device[]; max: number }>('/sessions'); if (r.status === 200 && r.json) { setList(r.json.sessions); setMax(r.json.max); } }, []);
+  useEffect(() => { void load(); }, [load]);
+  if (!list) return null;
+  const revoke = async (id: string) => { await api(`/sessions/${id}/revoke`, { method: 'POST', body: {} }); void load(); };
+  return (
+    <div className="devices">
+      <h3>{t('మీ పరికరాలు', 'Your devices')} <small className="muted">({list.length}/{max})</small></h3>
+      <p className="muted small">{t(`ఒకేసారి ${max} పరికరాల వరకు సైన్ ఇన్ కావచ్చు. ఇంకోదానిలో సైన్ ఇన్ చేస్తే, చాలా రోజులుగా వాడని పరికరం ఆటోమేటిక్‌గా సైన్ అవుట్ అవుతుంది.`, `You can be signed in on up to ${max} devices at once. Signing in on another one signs out the device you used least recently.`)}</p>
+      <ul>{list.map((d) => (
+        <li key={d.id}><span>{d.device}{d.current && <b className="tag"> {t('ఈ పరికరం', 'this device')}</b>}<br /><small className="muted">{t('సైన్ ఇన్', 'signed in')} {whenD(d.signedInAt)}</small></span>
+          {!d.current && <button className="btn ghost small" onClick={() => void revoke(d.id)}>{t('సైన్ అవుట్', 'Sign out')}</button>}</li>
+      ))}</ul>
+      <button className="btn ghost" onClick={() => { if (confirm(t('అన్ని పరికరాల నుంచి సైన్ అవుట్ చేయాలా?', 'Sign out on all devices, including this one?'))) void signOutEverywhere().then(() => go('/')); }}>{t('అన్ని పరికరాల నుంచి సైన్ అవుట్', 'Sign out on all devices')}</button>
     </div>
   );
 }
@@ -281,16 +309,17 @@ function SignInMock() {
 function Login() {
   const { t } = useLang(); const { user, loading, live } = useAuth(); useTitle(t('సైన్ ఇన్', 'Sign in'));
   useEffect(() => { if (!loading && user) go(safeNext()); }, [user, loading]);
+  const expired = sessionWasExpired() && !user;
   return (
     <Page><div className="narrow login">
       <Lens size={56} />
+      {expired && <p className="status wait" role="status">{t('మీ సెషన్ ముగిసింది — భద్రత కోసం. మళ్లీ సైన్ ఇన్ చేయండి, మీరు ఉన్న చోటుకే తీసుకెళ్తాం.', 'Your session ended, for your safety. Sign in again and we’ll take you right back where you were.')}</p>}
       <h1 className="h1s">{t('సైన్ ఇన్ లేదా అకౌంట్ తెరవండి', 'Sign in or create an account')}</h1>
       <p className="muted">{t('ఒకే బటన్ — కొత్తవాళ్లకి అకౌంట్ ఆటోమేటిక్‌గా తెరుచుకుంటుంది. పాస్‌వర్డ్ అక్కర్లేదు.', 'One button. New here? Your account is created automatically. No password needed.')}</p>
       {loading ? <p className="muted">{t('చూస్తున్నాం…', 'Checking…')}</p> : user ? <p className="muted">{t('మీరు ఇప్పటికే సైన్ ఇన్ అయ్యారు…', 'You’re already signed in…')}</p> : live ? <SignInLive /> : <SignInMock />}
       <div className="panel optional">
         <b className="hand">{t('అకౌంట్ తప్పనిసరి కాదు', 'an account is optional')}</b>
         <p className="muted">{t('వీడియోలు చూడటానికి, వెయిట్‌లిస్ట్‌లో చేరడానికి అకౌంట్ అక్కర్లేదు. కోర్సులో చేరాక లెసన్లు చూడటానికి మాత్రమే కావాలి.', 'You don’t need an account to watch videos or join the waitlist. It’s only for watching course lessons once you’ve joined.')}</p>
-        <div className="row"><Link to="/videos" className="btn ghost">{t('వీడియోలు చూడండి', 'Watch videos')}</Link><Link to="/courses" className="btn ghost">{t('కోర్సులు', 'Courses')}</Link></div>
       </div>
     </div></Page>
   );
@@ -318,11 +347,14 @@ function Account() {
       <div className="panel"><p>{t('హాయ్', 'Hi')} <b>{user.name || user.email}</b> <span className="muted">({user.email})</span></p>
         <p className="muted">{lp(lang, { en: course.title.en, te: course.title.te })}: <b>{state.replace('_', ' ')}</b></p>
         {live && <Profile />}
+        {live && <Devices />}
         {user.admin && <p><Link to="/admin" className="btn primary">Admin: signups & access</Link></p>}
         <div className="row"><Link to={`/course/${course.slug}`} className="btn ghost">{t('కోర్సు', 'Course')}</Link><button className="btn ghost" onClick={() => void signOut().then(() => go('/'))}>{t('సైన్ అవుట్', 'Sign out')}</button></div></div>
+{PAYMENTS_OPEN && <>
       <h2 id="restore">{t('యాక్సెస్ రీస్టోర్', 'Restore access')}</h2>
       <p className="muted">{t('చెల్లించారు కానీ లోపలికి రాలేకపోతున్నారా? పేమెంట్ ఐడీ ఇవ్వండి.', 'Paid but not getting in? Give us the payment reference.')}</p>
       <form onSubmit={restore} className="form nbf"><label>Email<input className="field" name="email" type="email" /></label><label>{t('పేమెంట్ రిఫరెన్స్', 'Payment reference')}<input className="field" name="ref" /></label><button className="btn ghost">{t('రీస్టోర్ చేయండి', 'Restore')}</button>{note && <p className="muted">{note}</p>}</form>
+      </>}
     </div></Page>
   );
 }
@@ -331,21 +363,25 @@ function Account() {
 type Signup = { id: string; created_at: string; name: string; whatsapp: string; product: string };
 type AdminUser = { id: string; created_at: string; last_login_at: string | null; email: string; name: string | null; whatsapp: string | null; google: boolean; courses: string[] };
 type Summary = { signups: number; users: number; enrolled: number; signups_7d: number };
+type AdminOrder = { id: string; created_at: string; paid_at: string | null; product_id: string; amount_paise: number; status: string; razorpay_order_id: string | null; razorpay_payment_id: string | null; email: string; name: string | null };
+const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const COURSE_LABEL: Record<string, string> = { c1: 'Course', 'one-on-one': '1-on-1' };
 
 function Admin() {
   const { user, loading } = useAuth(); useTitle('Admin');
-  const [tab, setTab] = useState<'signups' | 'users'>('signups');
+  const [tab, setTab] = useState<'signups' | 'users' | 'orders'>('signups');
+  const [orders, setOrders] = useState<AdminOrder[]>([]); const [revenue, setRevenue] = useState({ paidCount: 0, paidPaise: 0 });
   const [sum, setSum] = useState<Summary | null>(null); const [signups, setSignups] = useState<Signup[]>([]); const [users, setUsers] = useState<AdminUser[]>([]);
   const [err, setErr] = useState(''); const [note, setNote] = useState(''); const [q, setQ] = useState('');
   const load = useCallback(async () => {
     setErr('');
     try {
-      const [a, b, c] = await Promise.all([api<Summary>('/admin/summary'), api<{ signups: Signup[] }>('/admin/signups'), api<{ users: AdminUser[] }>('/admin/users')]);
+      const [a, b, c, d] = await Promise.all([api<Summary>('/admin/summary'), api<{ signups: Signup[] }>('/admin/signups'), api<{ users: AdminUser[] }>('/admin/users'), api<{ orders: AdminOrder[]; paidCount: number; paidPaise: number }>('/admin/orders')]);
       if (a.status === 403) { setErr('This account is not an admin.'); return; }
       if (a.status !== 200) { setErr('Could not load. Try again.'); return; }
       setSum(a.json as Summary); setSignups(b.json?.signups ?? []); setUsers(c.json?.users ?? []);
+      setOrders(d.json?.orders ?? []); setRevenue({ paidCount: d.json?.paidCount ?? 0, paidPaise: d.json?.paidPaise ?? 0 });
     } catch { setErr('Could not connect to the API (it may be waking up). Try again.'); }
   }, []);
   useEffect(() => { if (!loading && !user) go('/login?next=/admin'); else if (user) void load(); }, [user, loading, load]);
@@ -376,6 +412,7 @@ function Admin() {
           <div><b>{sum.signups_7d}</b><span>signups, last 7 days</span></div>
           <div><b>{sum.users}</b><span>accounts</span></div>
           <div><b>{sum.enrolled}</b><span>active access grants</span></div>
+          <div><b>{rupees(revenue.paidPaise)}</b><span>{revenue.paidCount} paid orders</span></div>
         </div>
         <form onSubmit={grantForm} className="adm-grant panel">
           <b>Give course access</b><span className="muted small">The person must have signed in once. Use it for testers, gifts and early students; payments will do this automatically later.</span>
@@ -385,11 +422,18 @@ function Admin() {
         <div className="row adm-tabs">
           <button className="chip" aria-pressed={tab === 'signups'} onClick={() => setTab('signups')}>Waitlist ({signups.length})</button>
           <button className="chip" aria-pressed={tab === 'users'} onClick={() => setTab('users')}>Accounts ({users.length})</button>
+          <button className="chip" aria-pressed={tab === 'orders'} onClick={() => setTab('orders')}>Orders ({orders.length})</button>
           <input className="field adm-q" placeholder="Search name, number, email" value={q} onChange={(e) => setQ(e.target.value)} />
           {tab === 'signups' && <button className="btn ghost" onClick={csv}>Download CSV</button>}
         </div>
         <div className="adm-table">
-          {tab === 'signups' ? (
+          {tab === 'orders' ? (
+            <table><thead><tr><th>When</th><th>Buyer</th><th>Product</th><th>Amount</th><th>Status</th><th>Razorpay payment</th></tr></thead>
+              <tbody>{orders.filter((o) => hit(o.email, o.name, o.product_id, o.status, o.razorpay_payment_id)).map((o) => (
+                <tr key={o.id}><td>{when(o.paid_at || o.created_at)}</td><td>{o.name || '—'}<br /><small className="muted">{o.email}</small></td><td>{o.product_id}</td><td>{rupees(o.amount_paise)}</td>
+                  <td><span className={`chip ${o.status === 'paid' ? 'on' : ''}`}>{o.status}</span></td><td><small className="muted">{o.razorpay_payment_id || o.razorpay_order_id || '—'}</small></td></tr>
+              ))}</tbody></table>
+          ) : tab === 'signups' ? (
             <table><thead><tr><th>When</th><th>Name</th><th>WhatsApp</th><th>Product</th></tr></thead>
               <tbody>{signups.filter((s) => hit(s.name, s.whatsapp, s.product)).map((s) => (
                 <tr key={s.id}><td>{when(s.created_at)}</td><td>{s.name}</td><td><a href={`https://wa.me/${s.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener">{s.whatsapp}</a></td><td>{s.product}</td></tr>
@@ -425,6 +469,13 @@ function PreviewBar() {
   );
 }
 
+/** Shown while a request is slow because the API is waking up (free plan sleeps after ~15 min idle). */
+function WakingBanner() {
+  const { t } = useLang(); const [on, setOn] = useState(isWaking());
+  useEffect(() => { const f = (e: Event) => setOn(!!(e as CustomEvent<boolean>).detail); addEventListener('bh-waking', f); return () => removeEventListener('bh-waking', f); }, []);
+  return on ? <div className="waking" role="status"><span className="spin" aria-hidden="true" />{t('సర్వర్ మేల్కొంటోంది, ఒక్క క్షణం… మళ్లీ క్లిక్ చేయకండి.', 'Waking up the server, one moment… no need to click again.')}</div> : null;
+}
+
 export default function CourseApp() {
   const path = usePath();
   let page: ReactNode;
@@ -438,5 +489,12 @@ export default function CourseApp() {
   else if (path === '/admin') page = <Admin />;
   else page = <NotFoundApp />;
   useEffect(() => { if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [path]);
-  return <>{page}<PreviewBar /></>;
+  // Wake the API as soon as a course page opens, so the first real click isn't the slow one.
+  useEffect(() => { void getConfig(); }, []);
+  // Session ended mid-visit (a signed-in action got 401) → sign-in page, then straight back here.
+  useEffect(() => {
+    const f = () => { if (location.pathname !== '/login') go(`/login?next=${encodeURIComponent(location.pathname + location.search)}`); };
+    addEventListener('bh-session-expired', f); return () => removeEventListener('bh-session-expired', f);
+  }, []);
+  return <>{page}<WakingBanner /><PreviewBar /></>;
 }

@@ -86,6 +86,16 @@ export function createPayStore(pool) {
       return (await pool.query(`update orders set status = 'expired' where id = $1 and user_id = $2 and status = 'created'`, [orderId, userId])).rowCount > 0;
     },
 
+    /** Admin: newest orders with the buyer's email, plus paid totals. */
+    async listOrders(limit = 500) {
+      const rows = (await pool.query(
+        `select o.id, o.created_at, o.paid_at, o.product_id, o.amount_paise, o.status, o.razorpay_order_id, o.razorpay_payment_id,
+                u.email, u.name
+         from orders o join users u on u.id = o.user_id order by o.created_at desc limit $1`, [limit])).rows;
+      const t = (await pool.query(`select count(*)::int paid, coalesce(sum(amount_paise), 0)::bigint paise from orders where status = 'paid'`)).rows[0];
+      return { orders: rows, paidCount: t.paid, paidPaise: Number(t.paise) };
+    },
+
     /** Latest order that would unlock this course, for the enrollment state. */
     async latestOrderFor(userId, courseId) {
       const products = Object.entries(PRODUCT_COURSES).filter(([, cs]) => cs.includes(courseId)).map(([p]) => p);

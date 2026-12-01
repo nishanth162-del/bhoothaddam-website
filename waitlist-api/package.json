@@ -12,7 +12,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/waitlist.test.js test/accounts.test.js test/phase2.test.js test/video.test.js test/payments.test.js"
+    "test": "node --test test/waitlist.test.js test/accounts.test.js test/phase2.test.js test/video.test.js test/payments.test.js test/sessions.test.js"
   },
   "type": "module",
   "version": "1.0.0"

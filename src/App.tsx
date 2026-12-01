@@ -36,7 +36,6 @@ function Header() {
           <Link to="/courses" onPointerEnter={() => void loadCourses()} onFocus={() => void loadCourses()}>{t('కోర్సులు', 'Courses')}</Link>
           <Link to="/about">{t('మా గురించి', 'About')}</Link>
           <Link to="/suggest">{t('టాపిక్ చెప్పండి', 'Suggest')}</Link>
-          <span className="nav-soc"><Handles compact /></span>
         </nav>
         <div className="tools">
           <AccountButton />
@@ -53,7 +52,7 @@ function Header() {
 }
 
 function Footer() {
-  const { lang, setLang, t } = useLang();
+  const { t } = useLang();
   return (
     <footer className="ftr">
       <div className="wrap ftr-in">
@@ -64,10 +63,6 @@ function Footer() {
         <div className="ftr-links">
           <Handles />
           <a href={`mailto:${site.email}`}>{site.email}</a>
-        </div>
-        <div className="lang-toggle" role="group" aria-label="Language">
-          <button aria-pressed={lang === 'en'} onClick={() => setLang('en')} data-nosound>English</button>
-          <button aria-pressed={lang === 'te'} onClick={() => setLang('te')} data-nosound>తెలుగు</button>
         </div>
       </div>
       <p className="wrap muted copy">© 2026 Bhoothaddam · {t('ప్రతి వారం కొత్త వీడియోలు', 'New videos every week')}</p>

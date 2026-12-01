@@ -49,6 +49,33 @@ export function createStore(pool) {
     getSessionUser: (tokenHash) => one(
       `select u.id, u.email, u.name, u.whatsapp, u.google_sub, u.created_at from sessions s join users u on u.id = s.user_id
        where s.token_hash = $1 and s.revoked_at is null and s.expires_at > now()`, [tokenHash]),
+    /**
+     * Sliding session: push expiry back to now + ttl, at most once a day (only when < ttl - 1 day remains),
+     * never for a revoked/expired session, and never past 180 days from sign-in. Returns true if extended.
+     */
+    async touchSession(tokenHash, ttlSec) {
+      return !!(await one(
+        `update sessions set expires_at = now() + make_interval(secs => $2)
+         where token_hash = $1 and revoked_at is null and expires_at > now()
+           and expires_at < now() + make_interval(secs => $2) - interval '1 day'
+           and created_at > now() - interval '180 days'
+         returning id`, [tokenHash, ttlSec]));
+    },
+    /** Active sessions ("devices") for a user, most recently active first. `current` marks the caller's own session. */
+    async listSessions(userId, currentHash) {
+      return (await pool.query(
+        `select id, created_at, expires_at, user_agent, (token_hash = $2) as current from sessions
+         where user_id = $1 and revoked_at is null and expires_at > now() order by expires_at desc, created_at desc`, [userId, currentHash ?? ''])).rows;
+    },
+    /** Keep at most `max` active sessions: the least recently active ones beyond that are signed out. Returns how many. */
+    async enforceDeviceLimit(userId, max) {
+      return (await pool.query(
+        `update sessions set revoked_at = now() where id in (
+           select id from sessions where user_id = $1 and revoked_at is null and expires_at > now()
+           order by expires_at desc, created_at desc offset $2)`, [userId, max])).rowCount;
+    },
+    revokeAllSessions: async (userId) => (await pool.query(`update sessions set revoked_at = now() where user_id = $1 and revoked_at is null`, [userId])).rowCount,
+    revokeSessionById: async (userId, id) => (await pool.query(`update sessions set revoked_at = now() where user_id = $1 and id = $2 and revoked_at is null`, [userId, id])).rowCount,
     revokeSession: (tokenHash) => pool.query(`update sessions set revoked_at = now() where token_hash = $1 and revoked_at is null`, [tokenHash]),
 
     /** Does this user have an active (not revoked) entitlement for the course? */

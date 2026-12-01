@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 
 export const CODE_TTL_MS = 10 * 60 * 1000;          // a login code works for 10 minutes
 export const MAX_CODE_ATTEMPTS = 5;                  // then the code is burned and they ask for a new one
-export const SESSION_TTL_MS = 30 * 24 * 3600 * 1000; // signed in for 30 days
+export const SESSION_TTL_MS = 30 * 24 * 3600 * 1000; // signed in for 30 days (sliding)
+export const MAX_DEVICES = 4;                        // more than this -> the least recently used device is signed out
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 export const hashToken = (token) => sha256(token);
@@ -26,6 +27,7 @@ const bad = (error, status = 400) => ({ status, json: { ok: false, error } });
 async function startSession(store, user, userAgent) {
   const token = crypto.randomBytes(32).toString('base64url');
   await store.createSession({ userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + SESSION_TTL_MS), userAgent });
+  if (store.enforceDeviceLimit) await store.enforceDeviceLimit(user.id, MAX_DEVICES); // newest stays; oldest beyond the limit is signed out
   return token;
 }
 
@@ -111,7 +113,9 @@ export async function handleMe({ token }, deps) {
   try {
     const user = await currentUser(token, deps);
     if (!user) return bad('signed out', 401);
-    return { status: 200, json: { ok: true, user: { ...publicUser(user), admin: !!deps.admins?.has(user.email) } } };
+    // Sliding session: an active person stays signed in. The cookie is re-issued with a fresh 30 days when the DB row is extended.
+    const extended = deps.store.touchSession ? await deps.store.touchSession(hashToken(token), Math.floor(SESSION_TTL_MS / 1000)) : false;
+    return { status: 200, json: { ok: true, user: { ...publicUser(user), admin: !!deps.admins?.has(user.email) } }, ...(extended ? { session: { token } } : {}) };
   } catch (e) { deps.log.error(`ME FAILED: ${e.message}`); return bad('server error', 500); }
 }
 
@@ -128,6 +132,43 @@ export async function handleUpdateMe({ token, body }, deps) {
     const u = await deps.store.updateUser(user.id, { name, whatsapp });
     return { status: 200, json: { ok: true, user: publicUser(u) } };
   } catch (e) { deps.log.error(`UPDATE ME FAILED: ${e.message}`); return bad('Could not save. Please try again.', 500); }
+}
+
+/** Short, non-identifying device label from the user agent: "Chrome on Android". */
+export function deviceLabel(ua = '') {
+  const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  const os = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'device';
+  return `${b} on ${os}`;
+}
+
+/** GET /api/sessions - the signed-in person's devices (no tokens, just a label and dates). */
+export async function handleListSessions({ token }, deps) {
+  try {
+    const user = await currentUser(token, deps);
+    if (!user) return bad('signed out', 401);
+    const rows = await deps.store.listSessions(user.id, hashToken(token));
+    return { status: 200, json: { ok: true, max: MAX_DEVICES, sessions: rows.map((r) => ({ id: r.id, device: deviceLabel(r.user_agent || ''), signedInAt: r.created_at, current: !!r.current })) } };
+  } catch (e) { deps.log.error(`SESSIONS FAILED: ${e.message}`); return bad('server error', 500); }
+}
+
+/** POST /api/sessions/:id/revoke - sign out one of your own devices. */
+export async function handleRevokeSession({ token, sessionId }, deps) {
+  try {
+    const user = await currentUser(token, deps);
+    if (!user) return bad('signed out', 401);
+    if (!/^[0-9a-f-]{36}$/i.test(sessionId || '')) return bad('bad id');
+    await deps.store.revokeSessionById(user.id, sessionId);
+    return { status: 200, json: { ok: true } };
+  } catch (e) { deps.log.error(`REVOKE FAILED: ${e.message}`); return bad('server error', 500); }
+}
+
+/** POST /api/auth/signout-all - end every session of this account (this device included). */
+export async function handleSignOutAll({ token }, deps) {
+  try {
+    const user = await currentUser(token, deps);
+    if (user) { const n = await deps.store.revokeAllSessions(user.id); deps.log.info(`signed out everywhere user=${user.id} (${n})`); }
+  } catch (e) { deps.log.error(`SIGN OUT ALL FAILED: ${e.message}`); }
+  return { status: 200, json: { ok: true }, session: { clear: true } };
 }
 
 export async function handleSignOut({ token }, { store, log }) {

@@ -3,7 +3,7 @@
 //    Used when site.json → accountsOpen is true.
 //  - MOCK (preview only, no network): used while accountsOpen is false, so the live site behaves as before.
 import { useSyncExternalStore } from 'react';
-import { site, ME_KEY } from '../lib';
+import { site, ME_KEY, readMe } from '../lib';
 
 export type User = { id: string; name: string; email: string; whatsapp?: string; google?: boolean; admin?: boolean };
 export type SignInInput = { name: string; email: string };
@@ -27,6 +27,8 @@ export interface AuthProvider {
   signInWithGoogle(credential: string): Promise<SignInResult>;
   updateProfile(p: { name?: string; whatsapp?: string }): Promise<SignInResult>;
   signOut(): Promise<void>;
+  /** End every session of this account, on every device. */
+  signOutEverywhere(): Promise<void>;
 }
 
 /** Preview mode lets you see signed-in / enrolled UI states with fake data. Dev server, or a visit with ?preview. */
@@ -56,6 +58,7 @@ function createMock(): AuthProvider {
     },
     startEmail: async () => ({ ok: false, reason: 'coming_soon' }), verifyEmail: off, signInWithGoogle: off, updateProfile: off,
     async signOut() { s.set(null); },
+    async signOutEverywhere() { s.set(null); },
   };
 }
 
@@ -64,19 +67,56 @@ function createMock(): AuthProvider {
 const API = (import.meta.env.VITE_API_URL as string | undefined) || site.waitlistApi;
 const ACCOUNTS_OPEN = site.accountsOpen || (import.meta.env.DEV && import.meta.env.VITE_ACCOUNTS_OPEN === '1');
 
+/* ---- "session expired" + "waking up" signals (UI listens; no secrets involved) ---- */
+const EXPIRED_KEY = 'bh-session-expired';
+/** Remember that a signed-in session ended on its own, so /login can say so (once). */
+/** `redirect` = the person was in the middle of something that needs sign-in → the app sends them to /login and back. */
+export const markSessionExpired = (redirect = true) => { try { sessionStorage.setItem(EXPIRED_KEY, '1'); } catch { /* ignore */ } if (redirect) window.dispatchEvent(new Event('bh-session-expired')); };
+export const sessionWasExpired = () => { try { return sessionStorage.getItem(EXPIRED_KEY) === '1'; } catch { return false; } };
+export const clearSessionExpired = () => { try { sessionStorage.removeItem(EXPIRED_KEY); } catch { /* ignore */ } };
+let onUnauthorized: (() => void) | null = null; // set by the API provider
+let slow = 0; // requests taking > 3 s (the API waking up on the free plan)
+const setSlow = (d: number) => { slow = Math.max(0, slow + d); window.dispatchEvent(new CustomEvent('bh-waking', { detail: slow > 0 })); };
+export const isWaking = () => slow > 0;
+
 export async function api<T = Record<string, unknown>>(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; json: (T & { ok?: boolean; error?: string }) | null }> {
-  const r = await fetch(`${API}/api${path}`, {
-    method: init.method ?? 'GET', credentials: 'include',
-    headers: init.body ? { 'Content-Type': 'application/json' } : undefined,
-    body: init.body ? JSON.stringify(init.body) : undefined,
-    signal: AbortSignal.timeout(20000), // free tier can take ~15 s to wake up
-  });
-  return { status: r.status, json: await r.json().catch(() => null) };
+  let flagged = false;
+  const timer = setTimeout(() => { flagged = true; setSlow(1); }, 3000);
+  try {
+    const r = await fetch(`${API}/api${path}`, {
+      method: init.method ?? 'GET', credentials: 'include',
+      headers: init.body ? { 'Content-Type': 'application/json' } : undefined,
+      body: init.body ? JSON.stringify(init.body) : undefined,
+      signal: AbortSignal.timeout(45000), // a sleeping free-tier API can take ~15-30 s to wake
+    });
+    // A signed-in action came back "signed out" → the session ended (expired or revoked). Not for the first /me or sign-in calls.
+    if (r.status === 401 && path !== '/me' && !path.startsWith('/auth/')) onUnauthorized?.();
+    return { status: r.status, json: await r.json().catch(() => null) };
+  } finally { clearTimeout(timer); if (flagged) setSlow(-1); }
 }
+
+/** Which features the server has switched on (email sign-in, payments). Cached for the page's life. */
+export type ApiConfig = { paymentsOpen: boolean; emailSignIn: boolean; googleSignIn: boolean };
+let configP: Promise<ApiConfig> | null = null;
+export const getConfig = () => (configP ??= api<ApiConfig>('/config').then((r) => ({ paymentsOpen: !!r.json?.paymentsOpen, emailSignIn: !!r.json?.emailSignIn, googleSignIn: !!r.json?.googleSignIn }))
+  .catch(() => { configP = null; return { paymentsOpen: false, emailSignIn: false, googleSignIn: true }; }));
 
 const reasonFor = (status: number, error = ''): AuthError =>
   status === 429 ? 'rate_limited' : status === 503 ? 'unavailable' : status === 400 ? 'invalid'
     : status === 401 ? (/expired|already used|new code/i.test(error) ? 'expired' : 'wrong_code') : 'network';
+
+/**
+ * Forget the account in THIS browser: the header hint, the expired note, preview overrides, and Google's
+ * "auto-select this account" so the next visit doesn't silently sign the same person back in.
+ * Language / theme / sound preferences are kept (they aren't about the account).
+ */
+function forgetAccountLocally() {
+  try {
+    for (const k of Object.keys(localStorage)) if (k === ME_KEY || k.startsWith('bh-preview')) localStorage.removeItem(k);
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith('bh-session') || k.startsWith('bh-preview')) sessionStorage.removeItem(k);
+  } catch { /* ignore */ }
+  try { (window as unknown as { google?: { accounts?: { id?: { disableAutoSelect?: () => void } } } }).google?.accounts?.id?.disableAutoSelect?.(); } catch { /* ignore */ }
+}
 
 /** Header hint: first name only. Removed on sign-out or when the session check says signed out. */
 function writeHint(u: User | null) {
@@ -88,12 +128,18 @@ function createApiProvider(): AuthProvider {
   const s = store(); s.set(null, true);
   s.subscribe(() => { if (!s.loading) writeHint(s.user); });
   const signedIn = (status: number, json: { user?: User; error?: string } | null): SignInResult => {
-    if (status === 200 && json?.user) { s.set(json.user); window.dispatchEvent(new Event('bh-enroll')); return { ok: true, user: json.user }; }
+    if (status === 200 && json?.user) { clearSessionExpired(); s.set(json.user); window.dispatchEvent(new Event('bh-enroll')); return { ok: true, user: json.user }; }
     return { ok: false, reason: reasonFor(status, json?.error), message: json?.error };
   };
   const guard = async (f: () => Promise<SignInResult>): Promise<SignInResult> => { try { return await f(); } catch { return { ok: false, reason: 'network' }; } };
-  // "Who am I?" once on load. 401 just means signed out.
-  void api<{ user: User }>('/me').then(({ status, json }) => s.set(status === 200 && json?.user ? json.user : null)).catch(() => s.set(null))
+  // A signed-in action got 401: the session is over. Sign out locally and let /login explain.
+  onUnauthorized = () => { if (s.user) { markSessionExpired(); s.set(null); window.dispatchEvent(new Event('bh-enroll')); } };
+  // "Who am I?" once on load. 401 = signed out; if this browser WAS signed in (header hint), the session expired.
+  const hadHint = !!readMe();
+  void api<{ user: User }>('/me').then(({ status, json }) => {
+    if (status === 401 && hadHint) markSessionExpired(false); // just note it; public pages stay open, /login will explain
+    s.set(status === 200 && json?.user ? json.user : null);
+  }).catch(() => s.set(null))
     .finally(() => window.dispatchEvent(new Event('bh-enroll'))); // enrollment hooks re-ask now that we know who this is
   return {
     live: true, getUser: () => s.user, isLoading: () => s.loading, subscribe: s.subscribe,
@@ -105,7 +151,9 @@ function createApiProvider(): AuthProvider {
     verifyEmail: (email, code, name) => guard(async () => { const r = await api<{ user: User }>('/auth/email/verify', { method: 'POST', body: { email, code, name } }); return signedIn(r.status, r.json); }),
     signInWithGoogle: (credential) => guard(async () => { const r = await api<{ user: User }>('/auth/google', { method: 'POST', body: { credential } }); return signedIn(r.status, r.json); }),
     updateProfile: (p) => guard(async () => { const r = await api<{ user: User }>('/me', { method: 'PATCH', body: p }); return signedIn(r.status, r.json); }),
-    async signOut() { try { await api('/auth/signout', { method: 'POST', body: {} }); } catch { /* cookie may survive; next /me tells */ } s.set(null); window.dispatchEvent(new Event('bh-enroll')); },
+    // Sign out = the server revokes the session row AND clears the HttpOnly cookie; this browser forgets the account.
+    async signOut() { try { await api('/auth/signout', { method: 'POST', body: {} }); } catch { /* next /me tells */ } forgetAccountLocally(); s.set(null); window.dispatchEvent(new Event('bh-enroll')); },
+    async signOutEverywhere() { try { await api('/auth/signout-all', { method: 'POST', body: {} }); } catch { /* ignore */ } forgetAccountLocally(); s.set(null); window.dispatchEvent(new Event('bh-enroll')); },
   };
 }
 
@@ -114,5 +162,5 @@ export const auth: AuthProvider = ACCOUNTS_OPEN ? createApiProvider() : createMo
 export function useAuth() {
   const user = useSyncExternalStore(auth.subscribe, auth.getUser, auth.getUser);
   const loading = useSyncExternalStore(auth.subscribe, auth.isLoading, auth.isLoading);
-  return { user, loading, live: auth.live, signIn: auth.signIn, signOut: auth.signOut, startEmail: auth.startEmail, verifyEmail: auth.verifyEmail, signInWithGoogle: auth.signInWithGoogle, updateProfile: auth.updateProfile };
+  return { user, loading, live: auth.live, signIn: auth.signIn, signOut: auth.signOut, signOutEverywhere: auth.signOutEverywhere, startEmail: auth.startEmail, verifyEmail: auth.verifyEmail, signInWithGoogle: auth.signInWithGoogle, updateProfile: auth.updateProfile };
 }
