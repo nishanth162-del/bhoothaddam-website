@@ -2,7 +2,7 @@ import './app.css';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLang, usePath, site, Lens, go } from '../lib';
 import { useAuth, previewEnabled, api, type AuthError } from '../core/auth';
-import { enrollment, useEnrollment, setPreviewState, type EnrollmentState } from '../core/enrollment';
+import { enrollment, useEnrollment, setPreviewState, startPayment, awaitSettled, PAYMENTS_OPEN, type EnrollmentState } from '../core/enrollment';
 import { courses, products, getCourse, getProduct, findLesson, money, priceOf, lp, stateKeyFor, type Product } from '../core/courses';
 import LessonPlayer from './LessonPlayer';
 
@@ -96,14 +96,32 @@ function StatusPanel({ state, product }: { state: EnrollmentState; product: Prod
   if (state === 'waitlisted') return <div className="status ok"><b>{t('వెయిట్‌లిస్ట్‌లో ఉన్నారు ✓', 'You’re on the waitlist ✓')}</b><p className="muted">{t('తెరిచినప్పుడు WhatsApp చేస్తా.', 'I’ll WhatsApp you when it opens.')}</p></div>;
   if (state === 'payment_pending') return <div className="status wait"><b>{t('మీ పేమెంట్ నిర్ధారణ అవుతోంది…', 'Confirming your payment…')}</b><p className="muted">{t('మళ్లీ చెల్లించకండి. దీనికి ఒక నిమిషం పట్టవచ్చు.', 'Please don’t pay again. This can take a minute.')}</p><button className="btn ghost" onClick={recheck}>{t('మళ్లీ చెక్ చేయండి', 'Check again')}</button>{msg && <p className="muted small">{msg}</p>}</div>;
   if (state === 'payment_failed') return <div className="status bad"><b>{t('పేమెంట్ పూర్తి కాలేదు', 'Payment didn’t complete')}</b><p className="muted">{t('ఏదీ అన్‌లాక్ కాలేదు. డబ్బులు కట్ అయితే “యాక్సెస్ రీస్టోర్” వాడండి.', 'Nothing was unlocked. If money left your account, use “Restore access”.')}</p><Link to="/account#restore" className="btn ghost">{t('యాక్సెస్ రీస్టోర్', 'Restore access')}</Link></div>;
-  return <Link to={`/checkout/${product.slug}`} className="btn primary big">{t('వెయిట్‌లిస్ట్‌లో చేరండి', 'Join the waitlist')}</Link>;
+  return <Link to={`/checkout/${product.slug}`} className="btn primary big">{PAYMENTS_OPEN ? t('ఇప్పుడే చేరండి', 'Enroll now') : t('వెయిట్‌లిస్ట్‌లో చేరండి', 'Join the waitlist')}</Link>;
+}
+
+/** Payments open: pay through Razorpay, then poll the server until it confirms. The redirect proves nothing. */
+function PayPanel({ product, state }: { product: Product; state: EnrollmentState }) {
+  const { t } = useLang(); const { user } = useAuth(); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const key = stateKeyFor(product);
+  if (state === 'enrolled' || state === 'payment_pending') return null; // StatusPanel shows these
+  if (!user) return <Link to={`/login?next=/checkout/${product.slug}`} className="btn primary big">{t('కొనడానికి సైన్ ఇన్ చేయండి', 'Sign in to buy')}</Link>;
+  const pay = async () => {
+    setBusy(true); setErr('');
+    const r = await startPayment(product.id, (m) => setErr(`${t('పేమెంట్ విఫలమైంది', 'Payment failed')}: ${m} ${t('మళ్లీ ప్రయత్నించవచ్చు.', 'You can try again.')}`));
+    if (r.ok) { setErr(''); if (r.state !== 'enrolled') await awaitSettled(key, () => window.dispatchEvent(new Event('bh-enroll'))); setBusy(false); return; }
+    setBusy(false);
+    if (r.reason === 'cancelled') return; // keep any "payment failed" message from inside the modal
+    setErr(r.reason === 'already' ? t('ఇది మీ దగ్గర ఇప్పటికే ఉంది.', 'You already have this.') : r.reason === 'unavailable' ? t('పేమెంట్లు ఇంకా తెరవలేదు.', 'Payments aren’t open yet.') : t('పేమెంట్ మొదలవలేదు. మళ్లీ ప్రయత్నించండి.', 'Could not start the payment. Please try again.'));
+  };
+  return (<div className="form nbf"><button className="btn primary big" disabled={busy} onClick={() => void pay()}>{busy ? t('ఆగండి…', 'Please wait…') : t('ఇప్పుడే చెల్లించండి', 'Pay now')}</button>
+    <p className="muted small">{t('UPI, కార్డులు — Razorpay ద్వారా సురక్షితంగా.', 'UPI and cards, securely through Razorpay.')}</p>{err && <p className="err">{err}</p>}</div>);
 }
 
 /* ---------- Checkout (waitlist only — no payment of any kind) ---------- */
 function Checkout({ slug }: { slug: string }) {
   const { t, l } = useLang(); const p = getProduct(slug); const { state } = useEnrollment(p ? stateKeyFor(p) : '');
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [via, setVia] = useState('');
-  useTitle(t('వెయిట్‌లిస్ట్', 'Waitlist'));
+  useTitle(PAYMENTS_OPEN ? t('చెక్అవుట్', 'Checkout') : t('వెయిట్‌లిస్ట్', 'Waitlist'));
   if (!p) return <NotFoundApp />;
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const fd = new FormData(e.currentTarget); if (fd.get('_gotcha')) return;
@@ -117,6 +135,7 @@ function Checkout({ slug }: { slug: string }) {
     <Page><div className="narrow">
       <p className="crumb"><Link to="/courses">← {t('కోర్సులు', 'Courses')}</Link></p>
       <h1 className="h1s">{l(p.title)}</h1><PriceLine p={p} />
+      {PAYMENTS_OPEN ? <>{['enrolled', 'payment_pending', 'payment_failed'].includes(state) && <StatusPanel state={state} product={p} />}<PayPanel product={p} state={state} /></> : <>
       <div className="coming"><b className="hand">{t('త్వరలో', 'coming soon')}</b><p className="muted">{t('పేమెంట్లు ఇంకా తెరవలేదు. పేరు, WhatsApp నంబర్ ఇవ్వండి — తెరిచిన వెంటనే చెబుతా. ఇప్పుడు డబ్బులు తీసుకోను.', 'Payments aren’t open yet. Leave your name and WhatsApp number and I’ll message you when they are. I’m not taking any money now.')}</p></div>
       <StatusPanel state={state} product={p} />
       {via === 'email' && <p className="muted">{t('మీ ఇమెయిల్ యాప్ తెరుచుకుంది — పంపితే జాబితాలో చేరతారు.', 'Your email app opened — send that email to be added.')}</p>}
@@ -129,6 +148,7 @@ function Checkout({ slug }: { slug: string }) {
           {err && <p className="err">{err}</p>}
         </form>
       )}
+      </>}
       <Honesty />
     </div></Page>
   );
@@ -284,7 +304,11 @@ function Account() {
   const restore = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const fd = new FormData(e.currentTarget);
     const r = await enrollment.restoreAccess({ email: String(fd.get('email') || ''), paymentRef: String(fd.get('ref') || '') });
-    setNote(r.message === 'coming_soon' ? t('పేమెంట్లు ఇంకా తెరవలేదు, కాబట్టి రీస్టోర్ చేయడానికి ఏమీ లేదు.', 'Payments aren’t open yet, so there’s nothing to restore.') : t('పంపాం.', 'Sent.'));
+    setNote(r.message === 'coming_soon' ? t('పేమెంట్లు ఇంకా తెరవలేదు, కాబట్టి రీస్టోర్ చేయడానికి ఏమీ లేదు.', 'Payments aren’t open yet, so there’s nothing to restore.')
+      : r.message === 'invalid' ? t('Razorpay రసీదులోని పేమెంట్ ఐడీ ఇవ్వండి (pay_ తో మొదలవుతుంది).', 'Enter the payment ID from your Razorpay receipt (starts with pay_).')
+      : r.message === 'network' ? t('కనెక్ట్ కాలేదు. మళ్లీ ప్రయత్నించండి.', 'Could not connect. Please try again.')
+      : t('పేమెంట్ దొరికితే మీ యాక్సెస్ రీస్టోర్ అయింది. అదే అకౌంట్‌తో సైన్ ఇన్ చేసి రిఫ్రెష్ చేయండి.', 'If we found a completed payment for that reference, your access is restored. Sign in with the same account and refresh.'));
+    window.dispatchEvent(new Event('bh-enroll'));
   };
   const course = courses[0];
   if (loading || !user) return <Page><div className="narrow"><p className="muted">{t('చూస్తున్నాం…', 'Checking…')}</p></div></Page>;

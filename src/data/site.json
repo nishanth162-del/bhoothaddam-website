@@ -7,6 +7,7 @@
   "formEndpoint": "https://formspree.io/f/YOUR_FORM_ID",
   "waitlistApi": "https://api.bhoothaddam.in",
   "accountsOpen": true,
+  "paymentsOpen": false,
   "emailSignIn": false,
   "googleClientId": "701585205776-nvmhmlev5ed9o9nctocdnsmq1pgtb8r4.apps.googleusercontent.com",
   "stats": {

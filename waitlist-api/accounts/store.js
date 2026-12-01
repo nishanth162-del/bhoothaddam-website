@@ -56,6 +56,12 @@ export function createStore(pool) {
       return !!(await one(`select 1 as ok from entitlements where user_id = $1 and course_id = $2 and revoked_at is null`, [userId, courseId]));
     },
 
+    /** 16-byte AES key for a lesson video version (Buffer) or null. */
+    async getLessonKey(lessonId, version) {
+      const r = await one(`select key from lesson_keys where lesson_id = $1 and version = $2`, [lessonId, version]);
+      return r ? r.key : null;
+    },
+
     // ---- admin ----
     findUserByEmail: (email) => one(`select ${USER_COLS} from users where email = $1`, [email]),
     async adminSummary() {

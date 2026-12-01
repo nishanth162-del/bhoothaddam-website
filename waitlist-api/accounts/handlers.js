@@ -16,7 +16,8 @@ export const normEmail = (v) => (typeof v === 'string' ? v.trim().toLowerCase() 
 export const validEmail = (e) => e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const cleanName = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim() : '');
 const normWhatsapp = (v) => (typeof v === 'string' ? v.replace(/[\s-]/g, '') : '');
-const maskEmail = (e) => e.replace(/^(.).*(@.*)$/, '$1***$2');
+/** Logs never carry an email: a short one-way tag is enough to match lines for the same person. */
+const maskEmail = (e) => `email#${crypto.createHash('sha256').update(String(e)).digest('hex').slice(0, 8)}`;
 
 /** What the browser is allowed to see about a user. */
 const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name ?? '', whatsapp: u.whatsapp ?? '', google: !!u.google_sub });
@@ -138,8 +139,9 @@ export async function handleSignOut({ token }, { store, log }) {
 export const WAITLIST_KEYS = { c1: ['course', 'bundle'], 'one-on-one': ['one-on-one', 'bundle'] };
 
 /**
- * GET /api/enrollment/:courseId — the server-owned state: an active entitlement → `enrolled`, else the waitlist.
- * Payments (a later phase) add `payment_pending` / `payment_failed` from orders.
+ * GET /api/enrollment/:courseId — the server-owned state (ENROLLMENT-CONTRACT.md §2):
+ *   active entitlement → enrolled · unpaid order < 30 min old → payment_pending · failed order < 24 h → payment_failed
+ *   · on the waitlist → waitlisted · else not_enrolled. The browser polls this after checkout; it never decides.
  */
 export async function handleEnrollment({ token, courseId }, deps) {
   if (!Object.prototype.hasOwnProperty.call(WAITLIST_KEYS, courseId)) return bad('unknown course', 404);
@@ -147,6 +149,9 @@ export async function handleEnrollment({ token, courseId }, deps) {
     const user = await currentUser(token, deps);
     if (!user) return bad('signed out', 401);
     if (await deps.store.hasEntitlement(user.id, courseId)) return { status: 200, json: { ok: true, state: 'enrolled' } };
+    const o = deps.pay ? await deps.pay.latestOrderFor(user.id, courseId) : null;
+    if (o && (o.status === 'created' || o.status === 'creating') && o.fresh) return { status: 200, json: { ok: true, state: 'payment_pending' } };
+    if (o && o.status === 'failed' && o.recent) return { status: 200, json: { ok: true, state: 'payment_failed' } };
     const products = await deps.store.waitlistProducts(user.whatsapp);
     const state = products.some((p) => WAITLIST_KEYS[courseId].includes(p)) ? 'waitlisted' : 'not_enrolled';
     return { status: 200, json: { ok: true, state } };

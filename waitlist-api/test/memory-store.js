@@ -1,11 +1,12 @@
 // In-memory stand-in for accounts/store.js (same function names, same behaviour) for tests.
 let n = 0; const id = () => `id${++n}`;
 
-export function createMemoryStore({ waitlist = {} } = {}) {
+export function createMemoryStore({ waitlist = {}, lessonKeys = {} } = {}) {
   const codes = []; const users = []; const sessions = []; const ents = [];
   const now = () => Date.now();
   return {
     _codes: codes, _users: users, _sessions: sessions,
+    async getLessonKey(lessonId, version) { return lessonKeys[`${lessonId}:${version}`] ?? null; },
     async createLoginCode({ email, codeHash, salt, expiresAt }) {
       codes.filter((c) => c.email === email && !c.used_at).forEach((c) => { c.used_at = now(); });
       codes.push({ id: id(), email, code_hash: codeHash, salt, expires_at: +expiresAt, attempts: 0, used_at: null, created_at: now() + codes.length });

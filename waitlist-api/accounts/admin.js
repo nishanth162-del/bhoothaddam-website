@@ -31,7 +31,8 @@ export const handleAdminUsers = adminOnly('users', async (_ctx, { store }) => {
 });
 
 /** POST /api/admin/access { email, courseId, grant: true|false, note? } — the person must have signed in once. */
-export const handleAdminAccess = adminOnly('access', async ({ body }, { store, log }, admin) => {
+export const handleAdminAccess = adminOnly('access', async ({ body }, deps, admin) => {
+  const { store, log } = deps;
   const email = normEmail(body?.email); const courseId = body?.courseId; const grant = body?.grant !== false;
   if (!validEmail(email)) return bad('Enter a valid email.');
   if (!COURSES.includes(courseId)) return bad('Unknown course.');
@@ -40,9 +41,11 @@ export const handleAdminAccess = adminOnly('access', async ({ body }, { store, l
   if (grant) {
     const row = await store.grantEntitlement({ userId: user.id, courseId, grantedBy: admin.email, note: typeof body?.note === 'string' ? body.note.slice(0, 200) : null });
     log.info(`access GRANTED course=${courseId} user=${user.id} by=${admin.id}${row ? '' : ' (already had it)'}`);
+    if (row) await deps.pay?.audit({ actor: `admin:${admin.id}`, action: 'grant', userId: user.id, details: { courseId, note: body?.note ?? null } });
     return { status: 200, json: { ok: true, changed: !!row } };
   }
   const n = await store.revokeEntitlement({ userId: user.id, courseId });
   log.info(`access REVOKED course=${courseId} user=${user.id} by=${admin.id} (${n})`);
+  if (n > 0) await deps.pay?.audit({ actor: `admin:${admin.id}`, action: 'revoke', userId: user.id, details: { courseId } });
   return { status: 200, json: { ok: true, changed: n > 0 } };
 });

@@ -1,6 +1,6 @@
 # Enrollment & video-access contract
 
-Status: **specification.** Today the site only runs a waitlist (`src/core/enrollment.ts` mock). No payment, no real auth, no videos.
+Status: **implemented** (payments in Razorpay TEST mode, behind `site.json → paymentsOpen`; see waitlist-api/README.md). Original note: Today the site only runs a waitlist (`src/core/enrollment.ts` mock). No payment, no real auth, no videos.
 When payments are added, the UI must not change — only the providers behind `src/core/auth.ts`, `src/core/enrollment.ts`, `src/core/stream.ts`.
 
 ## 1. Rules (non-negotiable)
@@ -33,17 +33,20 @@ Use the Preview bar (dev server or `?preview`) to see every state today.
 ## 4. Restore access
 `restoreAccess({ email?, whatsapp?, paymentRef? })` → server looks the payment up **at the provider** by reference (not by trusting the client), and if a verified paid order exists without an entitlement, creates it via the same transactional path as the webhook. Returns a generic message either way (don't reveal whether an email has an account). Rate-limited.
 
-## 5. Video delivery
+## 5. Video delivery (built: encrypted HLS in a private Cloudflare R2 bucket)
 - **Never a file.** No MP4 in `public/`, no file URL in page source, no `<video src="….mp4">`. `assertStreamUrl()` in `src/core/stream.ts` rejects anything that isn't an `.m3u8` manifest.
-- Videos live in **private storage** (Cloudflare R2/S3 + CDN, or Mux / Cloudflare Stream), transcoded to **HLS** (segmented).
-- `getLessonStream(lessonId)` → `POST /api/lessons/:id/stream` with the session cookie. Server checks: signed in? lesson is a free preview, or user has an `enrolled` entitlement for its course? If yes → returns `{ status:'ready', url, expiresAt }` where `url` is a **short-lived signed manifest URL** (minutes; segment URLs signed/cookie-scoped too). Else `locked` / `needs_signin`.
-- Free-preview lessons may be public (marketing); every paid lesson is gated identically.
-- Player: `controlsList="nodownload noremoteplayback"`, no download button, right-click disabled (deterrent only — the real protection is that no file URL exists).
-- **Watermarking hook:** `applyWatermark(container, user)` is called by the player; implement later (overlay user id / forensic watermark in the transcode step).
+- **Encrypted at rest.** `waitlist-api/scripts/encode-lesson.mjs` (ffmpeg) cuts each lesson into 6-second pieces at 720p + 360p, **AES-128 encrypted** with a fresh random key and a new IV per piece. The key goes only to the database (`lesson_keys`), never to R2 or git. The bucket is **private** (no public URL).
+- `getLessonStream(lessonId)` → `POST /api/lessons/:id/stream`. Server checks: lesson is a free preview, or signed in **and** an active entitlement for its course. Then `{ status:'ready', kind:'hls', url }` (the API's master playlist), else `needs_signin` / `locked` / `coming`.
+- **Every request re-checks access:** master playlist, each variant playlist and the **key** (`GET /api/lessons/:id/key`) are API endpoints behind the same check. Piece links in the variant playlist are **presigned R2 URLs that expire in 3 hours**. A shared link stops working; a downloaded piece without the key is unplayable.
+- Free-preview lessons are open to everyone (marketing); every paid lesson is gated identically.
+- Player: hls.js sends the login cookie only to the API (playlists + key), never to R2. `controlsList="nodownload noremoteplayback nofullscreen"`, right-click disabled, own fullscreen button that fullscreens the box so the watermark stays visible.
+- **Watermark:** the viewer's email floats faintly over the video and moves every 12 s. It can't stop screen recording (nothing can) but makes a leak traceable to the account.
+- Limits (honest): no DRM. A signed-in, enrolled viewer with developer tools can extract the key for lessons they're allowed to watch. The protection is against link sharing, downloaders and non-paying viewers, plus traceable leaks.
 - The UI hint `useLessonAccess()` only chooses which message to show. It is not security.
 
 ## 6. Out of scope right now
-No payment SDK, gateway keys, checkout code that takes money, real auth provider, user database or video hosting account may be added until the backend exists.
+- 1-on-1 scheduling/booking (the payment path exists; booking does not).
+- DRM. Live Razorpay keys until the owner says go.
 
 ## 7. Backend checklist (when you build it)
 Tables: `users`, `orders`, `entitlements (UNIQUE order_id)`, `waitlist`. Endpoints: auth (email OTP / Google), `GET /api/enrollment/:courseId`, order create, webhook, `POST /api/lessons/:id/stream`, restore-access. Secrets only in server env, never in the client bundle.

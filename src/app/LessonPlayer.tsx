@@ -1,10 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Lens, useLang } from '../lib';
-import { useAuth } from '../core/auth';
+import { useAuth, type User } from '../core/auth';
 import { useLessonAccess, lp } from '../core/courses';
-import { getLessonStream, attachStream, applyWatermark, type StreamResult } from '../core/stream';
+import { getLessonStream, attachStream, type StreamResult } from '../core/stream';
 
-// The player never receives a file URL. It asks getLessonStream(); the server (later) decides.
+/**
+ * Faint moving label with the viewer's email over the video. It can't stop screen recording (nothing can),
+ * but a leaked recording shows whose account it came from. Moves to a new spot every 12 s.
+ */
+function Watermark({ user }: { user: User | null }) {
+  const [pos, setPos] = useState({ x: 8, y: 10 });
+  useEffect(() => {
+    const id = setInterval(() => setPos({ x: 4 + Math.random() * 60, y: 6 + Math.random() * 78 }), 12000);
+    return () => clearInterval(id);
+  }, []);
+  if (!user) return null;
+  return <div className="wm" aria-hidden="true" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}>{user.email}</div>;
+}
+
+// The player never receives a file URL. It asks getLessonStream(); the server decides.
 export default function LessonPlayer({ lessonId }: { lessonId: string }) {
   const { t, lang } = useLang(); const { user } = useAuth();
   const { found, access } = useLessonAccess(lessonId);
@@ -25,7 +39,13 @@ export default function LessonPlayer({ lessonId }: { lessonId: string }) {
     attachStream(video.current, res.url).then((s) => { if (off) s(); else stop = s; }).catch(() => setRes({ status: 'error' }));
     return () => { off = true; stop(); };
   }, [res]);
-  useEffect(() => { if (box.current) applyWatermark(box.current, user); }, [user, res]);
+
+  /** Fullscreen the whole box (video + watermark), not the bare <video>. iPhone only allows native video fullscreen. */
+  const fullscreen = () => {
+    const b = box.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null; const v = video.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    if (document.fullscreenElement) { void document.exitFullscreen(); return; }
+    if (b?.requestFullscreen) void b.requestFullscreen(); else if (b?.webkitRequestFullscreen) b.webkitRequestFullscreen(); else v?.webkitEnterFullscreen?.();
+  };
 
   if (!found) return null;
   const slug = found.course.slug;
@@ -33,13 +53,16 @@ export default function LessonPlayer({ lessonId }: { lessonId: string }) {
     return (
       <div className="player embed" ref={box}>
         <iframe src={res.url} title={lp(lang, found.lesson.title)} loading="lazy" allow="accelerometer; gyroscope; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="origin" />
+        <Watermark user={user} />
       </div>
     );
   }
   if (res?.status === 'ready') {
     return (
-      <div className="player" ref={box}>
-        <video ref={video} controls playsInline controlsList="nodownload noremoteplayback" disablePictureInPicture onContextMenu={(e) => e.preventDefault()} />
+      <div className="player hls" ref={box} onContextMenu={(e) => e.preventDefault()}>
+        <video ref={video} controls playsInline controlsList="nodownload noremoteplayback nofullscreen" disablePictureInPicture />
+        <Watermark user={user} />
+        <button className="fs-btn" onClick={fullscreen} aria-label={t('ఫుల్ స్క్రీన్', 'Fullscreen')} title={t('ఫుల్ స్క్రీన్', 'Fullscreen')}>⛶</button>
       </div>
     );
   }
@@ -48,16 +71,15 @@ export default function LessonPlayer({ lessonId }: { lessonId: string }) {
   else if (access === 'needs_signin' || res.status === 'needs_signin') {
     msg = t('ఈ లెసన్ చూడటానికి సైన్ ఇన్ చేయండి.', 'Sign in to watch this lesson.');
     cta = <Link to={`/login?next=/lesson/${lessonId}`} className="btn primary">{t('సైన్ ఇన్', 'Sign in')}</Link>;
-  } else if (access === 'needs_enroll') {
+  } else if (access === 'needs_enroll' || res.status === 'locked') {
     msg = t('ఈ లెసన్ కోర్సులో చేరిన వారికి.', 'This lesson is for enrolled students.');
     cta = <Link to={`/checkout/${slug}`} className="btn primary">{t('వెయిట్‌లిస్ట్‌లో చేరండి', 'Join the waitlist')}</Link>;
-  } else if (access === 'free_preview') msg = t('ఫ్రీ ప్రివ్యూ — వీడియో ఇంకా రికార్డ్ కాలేదు. ఇక్కడే కనిపిస్తుంది.', 'Free preview — not recorded yet. It will appear right here.');
-  else if (res.status === 'coming') msg = t('ఈ లెసన్ వీడియో త్వరలో వస్తుంది.', 'This lesson’s video is coming soon.');
-  else msg = res.status === 'error' ? t('వీడియో లోడ్ కాలేదు. మళ్లీ ప్రయత్నించండి.', 'The video could not load. Please try again.') : t('వీడియో ఇంకా అందుబాటులో లేదు.', 'This video is not available yet.');
+  } else if (res.status === 'error') msg = t('వీడియో లోడ్ కాలేదు. మళ్లీ ప్రయత్నించండి.', 'The video could not load. Please try again.');
+  else if (access === 'free_preview') msg = t('ఫ్రీ ప్రివ్యూ — వీడియో ఇంకా రికార్డ్ కాలేదు. ఇక్కడే కనిపిస్తుంది.', 'Free preview — not recorded yet. It will appear right here.');
+  else msg = t('ఈ లెసన్ వీడియో త్వరలో వస్తుంది.', 'This lesson’s video is coming soon.');
   return (
     <div className="player locked" ref={box}>
       <Lens size={56} /><p>{msg}</p>{cta}
-      <small className="muted">{t('(ప్లేస్‌హోల్డర్ — నిజమైన లెసన్ వీడియో ఇంకా లేదు)', '(placeholder — no real lesson video exists yet)')}</small>
     </div>
   );
 }

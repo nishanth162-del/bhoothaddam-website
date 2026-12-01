@@ -127,3 +127,41 @@ Local check: `VITE_API_URL=http://localhost:3001 VITE_ACCOUNTS_OPEN=1 npm run de
 | `BUNNY_LIBRARY_ID`, `BUNNY_TOKEN_KEY` | Lesson video. Library → Security → enable embed token authentication → copy the "Token authentication key" (not the API key). Until set, lessons show "coming soon" |
 
 Order to turn on: run `003_entitlements.sql` → set `ADMIN_EMAILS` on Render → push. Video later: Bunny account → upload a lesson → put its GUID in `lesson-videos.json` → set the two Bunny env vars.
+
+## Lesson video — free tier (ffmpeg + private Cloudflare R2), replaces Bunny
+Encrypted HLS: `scripts/encode-lesson.mjs` encrypts each lesson (AES-128, 720p + 360p, new IV per 6-second piece), saves the key to `lesson_keys`, uploads to a **private** R2 bucket and updates `lesson-videos.json`. The API serves the playlists and the key only to people allowed to watch; piece links are presigned and expire in 3 hours. Full rules: `ENROLLMENT-CONTRACT.md` §5. (The Bunny embed path still works if a lesson's entry is a plain Bunny GUID string, but it isn't used.)
+
+| Endpoint | |
+|---|---|
+| `POST /api/lessons/:id/stream` | `ready` (kind `hls`, url = master playlist) / `needs_signin` / `locked` / `coming` |
+| `GET /api/lessons/:id/master.m3u8` · `/:id/v0/index.m3u8` | Gated playlists (pieces → presigned R2 links) |
+| `GET /api/lessons/:id/key` | Gated 16-byte AES key |
+
+**Cloudflare setup (once):** R2 → create bucket `bhoothaddam-lessons` (keep public access OFF) → bucket Settings → **CORS policy**:
+```json
+[{ "AllowedOrigins": ["https://bhoothaddam.in", "https://www.bhoothaddam.in"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 86400 }]
+```
+R2 → **Manage API tokens** → create two tokens scoped to that bucket: **Object Read only** (for Render) and **Object Read & Write** (for your PC).
+
+| Where | Vars |
+|---|---|
+| Render (waitlist-api) | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` + `R2_SECRET_ACCESS_KEY` of the **read-only** token |
+| Your PC `waitlist-api/.env.local` | same four with the **read & write** token (file is git-ignored) |
+
+**Add a lesson:** `node waitlist-api/scripts/encode-lesson.mjs m1-l1 "C:\path\lesson.mp4"` → commit + push `waitlist-api/lesson-videos.json`. Re-running makes a new version with a new key.
+Database: run `migrations/004_lesson_keys.sql` once.
+
+## Payments — Razorpay (TEST mode until the owner says go)
+Implements ENROLLMENT-CONTRACT §1–4. Prices come only from `src/data/site.json → pricing` on the server (`payments/pricing.js`): course ₹499 for the first 20 paid, ₹999 for the next 30, then ₹1,999; bundle ₹1,299 for 20, then ₹2,500; 1-on-1 ₹499. A request carrying any amount is rejected.
+
+| Endpoint | |
+|---|---|
+| `POST /api/orders` `{productId}` | Signed in. Same open order back on double click / second tab (advisory lock + `idempotency_key`). Returns the Razorpay checkout payload |
+| `POST /api/orders/:id/cancel` | Checkout closed without paying → stops "payment pending" (a later webhook still fulfils) |
+| `POST /api/webhooks/razorpay` | RAW body, HMAC-SHA256 checked with `RAZORPAY_WEBHOOK_SECRET` before parsing. `payment.captured` / `order.paid` → ONE transaction: order paid + entitlement(s). Replays → `already`. Wrong amount → nothing. Unknown order → 200. `payment.failed` → failed |
+| `POST /api/restore-access` `{reference}` | Looks the payment up AT Razorpay (`pay_…` or `order_…`), grants through the same transaction. Same reply whether found or not. 20/15 min per IP, 5/hour per reference |
+| `GET /api/enrollment/:courseId` | `enrolled` · `payment_pending` (unpaid order < 30 min) · `payment_failed` (< 24 h) · `waitlisted` · `not_enrolled` |
+
+Tables (`migrations/005_orders.sql`): `orders`, `audit_log` (grant / revoke / order / payment / restore events, append-only), entitlements unique per `(order_id, course_id)` so a bundle grants two. Also revokes Supabase anon/authenticated table privileges (RLS was already on with no policies).
+Env (Render): `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` — TEST keys (`rzp_test_…`). Razorpay dashboard → Webhooks → URL `https://api.bhoothaddam.in/api/webhooks/razorpay`, events `payment.captured`, `order.paid`, `payment.failed`, same secret.
+Site: `site.json → paymentsOpen: false` keeps the waitlist. `true` shows Pay now (signed in) → Razorpay → polls the server ~2 min. Nothing is unlocked by the browser.
