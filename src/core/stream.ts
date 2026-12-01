@@ -1,14 +1,14 @@
 // Video delivery contract. Course videos are NEVER files in this repo or on this site.
 // The page asks for a stream; the SERVER decides (POST /api/lessons/:id/stream, see ENROLLMENT-CONTRACT.md §5).
-import { auth, api, type User } from './auth';
+import { auth, api } from './auth';
 
 export type StreamResult =
   | { status: 'ready'; kind: 'embed' | 'hls'; url: string; expiresAt: number } // short-lived signed URL
   | { status: 'locked' | 'needs_signin' | 'coming' | 'error' };
 
 /**
- * Asks the server. It checks sign-in + enrollment (free previews need neither) and returns a short-lived
- * signed Bunny Stream embed URL, or why not. While accounts are off (preview mock) every lesson stays locked.
+ * Asks the server. It checks sign-in + enrollment (free previews need neither) and returns the API's playlist
+ * URL for the encrypted HLS stream (or a Bunny embed if one is ever configured), or why not. While accounts are off (preview mock) every lesson stays locked.
  */
 export async function getLessonStream(lessonId: string): Promise<StreamResult> {
   if (!auth.live) return { status: 'locked' };
@@ -33,15 +33,20 @@ export function assertEmbedUrl(url: string) {
   if (u.protocol !== 'https:' || u.hostname !== 'player.mediadelivery.net' || !u.searchParams.get('token')) throw new Error('Only signed Bunny Stream embeds are allowed.');
 }
 
-/** Attach an HLS stream to a <video>. Native HLS on Safari; hls.js (lazy-loaded, course chunk only) elsewhere. */
+/**
+ * Attach an HLS stream to a <video>. hls.js first (lazy-loaded, course chunk only): it sends the login cookie
+ * with playlist + key requests to our API, and fetches the pieces (presigned R2 links) without it.
+ * Native HLS (older iPhones without MSE) is the fallback; Safari sends same-site cookies itself.
+ */
 export async function attachStream(video: HTMLVideoElement, url: string): Promise<() => void> {
   assertStreamUrl(url);
-  if (video.canPlayType('application/vnd.apple.mpegurl')) { video.src = url; return () => { video.removeAttribute('src'); video.load(); }; }
+  const apiOrigin = new URL(url).origin;
   const { default: Hls } = await import('hls.js');
-  if (!Hls.isSupported()) throw new Error('HLS not supported in this browser');
-  const hls = new Hls(); hls.loadSource(url); hls.attachMedia(video);
-  return () => hls.destroy();
+  if (Hls.isSupported()) {
+    const hls = new Hls({ xhrSetup: (xhr, u) => { xhr.withCredentials = new URL(u, url).origin === apiOrigin; } });
+    hls.loadSource(url); hls.attachMedia(video);
+    return () => hls.destroy();
+  }
+  if (video.canPlayType('application/vnd.apple.mpegurl')) { video.src = url; return () => { video.removeAttribute('src'); video.load(); }; }
+  throw new Error('HLS not supported in this browser');
 }
-
-/** Hook for per-user watermarking — intentionally a no-op for now. */
-export function applyWatermark(_container: HTMLElement, _user: User | null) { /* later: overlay user id */ }

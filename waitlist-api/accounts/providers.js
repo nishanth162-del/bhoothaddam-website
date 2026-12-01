@@ -2,6 +2,7 @@
 // and the matching endpoint answers 503 "not available yet" instead of crashing the whole service.
 import crypto from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
+import { presignGet, s3Request } from './s3.js';
 
 /** Sends login codes through Resend (resend.com). Env: RESEND_API_KEY, MAIL_FROM (e.g. "Bhoothaddam <login@bhoothaddam.in>"). */
 export function createMailer({ apiKey = process.env.RESEND_API_KEY, from = process.env.MAIL_FROM, fetchImpl = fetch } = {}) {
@@ -44,6 +45,29 @@ export function createBunnyEmbed({ libraryId = process.env.BUNNY_LIBRARY_ID, key
       const expires = Math.floor(now() / 1000) + ttlSec;
       const token = crypto.createHash('sha256').update(`${key}${videoId}${expires}`).digest('hex');
       return { url: `https://player.mediadelivery.net/embed/${encodeURIComponent(libraryId)}/${encodeURIComponent(videoId)}?token=${token}&expires=${expires}`, expiresAt: expires * 1000 };
+    },
+  };
+}
+
+/**
+ * Cloudflare R2 (private bucket) for encrypted lesson videos. The API never makes the bucket public:
+ * players get presigned links that expire, and playlists are read here and rewritten.
+ * Env: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET (a READ-only token is enough for the API).
+ */
+export function createR2Video({ accountId = process.env.R2_ACCOUNT_ID, accessKeyId = process.env.R2_ACCESS_KEY_ID, secretAccessKey = process.env.R2_SECRET_ACCESS_KEY, bucket = process.env.R2_BUCKET, ttlSec = 3 * 3600, fetchImpl = fetch } = {}) {
+  const host = `${accountId}.r2.cloudflarestorage.com`;
+  const cache = new Map(); // playlist text cache: key -> { text, at }
+  const creds = { host, bucket, accessKeyId, secretAccessKey };
+  return {
+    ready: !!(accountId && accessKeyId && secretAccessKey && bucket),
+    ttlSec,
+    presign: (key) => presignGet({ ...creds, key, expiresSec: ttlSec }),
+    async getText(key) {
+      const hit = cache.get(key); if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.text;
+      const r = await s3Request({ ...creds, method: 'GET', key, fetchImpl });
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`R2 GET ${key} → HTTP ${r.status}`);
+      const text = await r.text(); cache.set(key, { text, at: Date.now() }); return text;
     },
   };
 }

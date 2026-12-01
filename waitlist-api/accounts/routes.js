@@ -2,10 +2,14 @@
 import express from 'express';
 import cors from 'cors';
 import { createStore } from './store.js';
-import { createMailer, createGoogleVerifier, createBunnyEmbed } from './providers.js';
+import { createMailer, createGoogleVerifier, createBunnyEmbed, createR2Video } from './providers.js';
 import { parseAdmins, handleAdminSummary, handleAdminSignups, handleAdminUsers, handleAdminAccess } from './admin.js';
-import { loadCatalog, loadVideos, handleLessonStream } from './lessons.js';
+import { loadCatalog, loadVideos, handleLessonStream, handleMaster, handleVariant, handleKey } from './lessons.js';
 import { createRateLimiter } from '../lib.js';
+import { createPayStore } from '../payments/store.js';
+import { createRazorpay } from '../payments/razorpay.js';
+import { loadPricing } from '../payments/pricing.js';
+import { handleCreateOrder, handleCancelOrder, handleWebhook, handleRestore, handleVerifyPayment } from '../payments/handlers.js';
 import { SESSION_TTL_MS, handleEmailStart, handleEmailVerify, handleGoogle, handleMe, handleUpdateMe, handleSignOut, handleEnrollment } from './handlers.js';
 
 export const COOKIE = 'bh_session';
@@ -21,24 +25,46 @@ export function readCookie(header, name) {
 
 /**
  * Cookie attributes. HttpOnly (page scripts can't read it), Secure, 30 days.
- * SameSite: "None" while the API lives on onrender.com (a different site from bhoothaddam.in);
- * set COOKIE_SAMESITE=Lax once the API is on api.bhoothaddam.in (then Safari keeps the login too).
+ * SameSite comes from COOKIE_SAMESITE (live: Lax). api.bhoothaddam.in and bhoothaddam.in are the SAME site
+ * (same registrable domain), so Lax cookies ARE sent on the site's fetch() calls; "None" was only needed while
+ * the API lived on onrender.com.
  */
 export function sessionCookie(session, sameSite = process.env.COOKIE_SAMESITE || 'None') {
   const base = `${COOKIE}=${session.clear ? '' : encodeURIComponent(session.token)}; Path=/; HttpOnly; Secure; SameSite=${sameSite}`;
   return session.clear ? `${base}; Max-Age=0` : `${base}; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`;
 }
 
-export function accountsRouter({ pool, allowed, log, deps: override }) {
-  const deps = override ?? {
-    store: createStore(pool), mailer: createMailer(), google: createGoogleVerifier(), log,
-    admins: parseAdmins(), video: createBunnyEmbed(), catalog: loadCatalog(), videos: loadVideos(),
-    limiters: { ip: createRateLimiter({ max: 20, windowMs: 15 * 60 * 1000 }), email: createRateLimiter({ max: 5, windowMs: 60 * 60 * 1000 }) },
+/** Real dependencies for production. Tests pass their own in-memory ones. */
+export function createDeps({ pool, log }) {
+  const deps = {
+    store: createStore(pool), pay: createPayStore(pool), razorpay: createRazorpay(), pricing: loadPricing(),
+    mailer: createMailer(), google: createGoogleVerifier(), log,
+    admins: parseAdmins(), video: createBunnyEmbed(), r2: createR2Video({ ttlSec: 3600 }), catalog: loadCatalog(), videos: loadVideos(),
+    limiters: {
+      ip: createRateLimiter({ max: 20, windowMs: 15 * 60 * 1000 }),       // per IP: sign-in, orders, restore
+      email: createRateLimiter({ max: 5, windowMs: 60 * 60 * 1000 }),     // per email: login codes
+      restore: createRateLimiter({ max: 5, windowMs: 60 * 60 * 1000 }),   // per payment reference
+      webhook: createRateLimiter({ max: 600, windowMs: 60 * 1000 }),      // generous: Razorpay retries
+    },
   };
-  if (!override) {
-    setInterval(() => { deps.limiters.ip.prune(); deps.limiters.email.prune(); }, 10 * 60 * 1000).unref();
-    log.info(`accounts: email sign-in ${deps.mailer.ready ? 'ON' : 'OFF (no RESEND_API_KEY/MAIL_FROM)'}, Google sign-in ${deps.google.ready ? 'ON' : 'OFF (no GOOGLE_CLIENT_ID)'}, admins ${deps.admins.size}, lesson video ${deps.video.ready ? 'ON' : 'OFF (no BUNNY_LIBRARY_ID/BUNNY_TOKEN_KEY)'} (${Object.keys(deps.videos).length} mapped)`);
-  }
+  setInterval(() => Object.values(deps.limiters).forEach((l) => l.prune()), 10 * 60 * 1000).unref();
+  log.info(`accounts: email sign-in ${deps.mailer.ready ? 'ON' : 'OFF (no RESEND_API_KEY/MAIL_FROM)'}, Google sign-in ${deps.google.ready ? 'ON' : 'OFF (no GOOGLE_CLIENT_ID)'}, admins ${deps.admins.size}, lesson video R2 ${deps.r2.ready ? 'ON' : 'OFF (no R2_* env)'}${deps.video.ready ? ' + Bunny ON' : ''} (${Object.keys(deps.videos).length} mapped), payments ${deps.razorpay.ready ? `ON (${deps.razorpay.mode})${deps.razorpay.webhookReady ? '' : ', webhook OFF (no RAZORPAY_WEBHOOK_SECRET)'}` : 'OFF (no RAZORPAY_KEY_ID/SECRET)'}`);
+  return deps;
+}
+
+/**
+ * POST /api/webhooks/razorpay. Mount BEFORE any JSON body parser: the signature is checked on the raw bytes.
+ * Not behind the CSRF origin check (Razorpay's servers send no Origin) — the HMAC signature is the guard.
+ */
+export function razorpayWebhook(deps) {
+  return [express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => {
+    const out = await handleWebhook({ raw: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), signature: req.get('x-razorpay-signature'), ip: req.ip }, deps);
+    res.set('Cache-Control', 'no-store').status(out.status).json(out.json);
+  }];
+}
+
+export function accountsRouter({ pool, allowed, log, deps: given }) {
+  const deps = given ?? createDeps({ pool, log });
 
   const r = express.Router();
   r.use(cors({ origin: (o, cb) => cb(null, !!o && allowed.has(o)), credentials: true, methods: ['GET', 'POST', 'PATCH', 'OPTIONS'], allowedHeaders: ['Content-Type'], maxAge: 86400 }));
@@ -51,8 +77,12 @@ export function accountsRouter({ pool, allowed, log, deps: override }) {
     next();
   });
 
-  const send = (res, out) => { if (out.session) res.set('Set-Cookie', sessionCookie(out.session)); res.status(out.status).json(out.json); };
-  const ctx = (req) => ({ body: req.body, ip: req.ip, userAgent: req.get('user-agent'), token: readCookie(req.headers.cookie, COOKIE) });
+  const send = (res, out) => {
+    if (out.session) res.set('Set-Cookie', sessionCookie(out.session));
+    if (out.raw !== undefined) return res.status(out.status).type(out.type).send(out.raw); // playlists / key bytes
+    res.status(out.status).json(out.json);
+  };
+  const ctx = (req) => ({ body: req.body, ip: req.ip, userAgent: req.get('user-agent'), token: readCookie(req.headers.cookie, COOKIE), base: `${req.protocol}://${req.get('host')}` });
 
   r.post('/auth/email/start', async (req, res) => send(res, await handleEmailStart(ctx(req), deps)));
   r.post('/auth/email/verify', async (req, res) => send(res, await handleEmailVerify(ctx(req), deps)));
@@ -62,6 +92,14 @@ export function accountsRouter({ pool, allowed, log, deps: override }) {
   r.patch('/me', async (req, res) => send(res, await handleUpdateMe(ctx(req), deps)));
   r.get('/enrollment/:courseId', async (req, res) => send(res, await handleEnrollment({ ...ctx(req), courseId: req.params.courseId }, deps)));
   r.post('/lessons/:id/stream', async (req, res) => send(res, await handleLessonStream({ ...ctx(req), lessonId: req.params.id }, deps)));
+  r.get('/lessons/:id/master.m3u8', async (req, res) => send(res, await handleMaster({ ...ctx(req), lessonId: req.params.id }, deps)));
+  r.get('/lessons/:id/:variant/index.m3u8', async (req, res) => send(res, await handleVariant({ ...ctx(req), lessonId: req.params.id, variant: req.params.variant }, deps)));
+  r.get('/lessons/:id/key', async (req, res) => send(res, await handleKey({ ...ctx(req), lessonId: req.params.id }, deps)));
+  r.post('/orders', async (req, res) => send(res, await handleCreateOrder(ctx(req), deps)));
+  r.post('/create-order', async (req, res) => send(res, await handleCreateOrder(ctx(req), deps))); // same handler, Razorpay-guide name
+  r.post('/verify-payment', async (req, res) => send(res, await handleVerifyPayment(ctx(req), deps)));
+  r.post('/orders/:id/cancel', async (req, res) => send(res, await handleCancelOrder({ ...ctx(req), orderId: req.params.id }, deps)));
+  r.post('/restore-access', async (req, res) => send(res, await handleRestore(ctx(req), deps)));
   r.get('/admin/summary', async (req, res) => send(res, await handleAdminSummary(ctx(req), deps)));
   r.get('/admin/signups', async (req, res) => send(res, await handleAdminSignups(ctx(req), deps)));
   r.get('/admin/users', async (req, res) => send(res, await handleAdminUsers(ctx(req), deps)));
