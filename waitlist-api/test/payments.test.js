@@ -59,11 +59,11 @@ async function setup({ razorpayReady = true, remotePayments = {} } = {}) {
   return { store, pay, created, call, hook, signIn, captured, close: () => server.close() };
 }
 
-test('price table: founding ₹499 for 20, then ₹999 for 30, then ₹1,999; bundle ₹1,299 for 20; 1-on-1 ₹499', () => {
+test('price table: course ₹499 for 5, then ₹699 for 15, then ₹999; bundle 20% off course + 1-on-1 (by course sales); 1-on-1 ₹499', () => {
   const p = loadPricing();
-  assert.equal(priceFor('course', 0, p), 49900); assert.equal(priceFor('course', 19, p), 49900);
-  assert.equal(priceFor('course', 20, p), 99900); assert.equal(priceFor('course', 49, p), 99900); assert.equal(priceFor('course', 50, p), 199900);
-  assert.equal(priceFor('bundle', 0, p), 129900); assert.equal(priceFor('bundle', 20, p), 250000);
+  assert.equal(priceFor('course', 0, p), 49900); assert.equal(priceFor('course', 4, p), 49900);
+  assert.equal(priceFor('course', 5, p), 69900); assert.equal(priceFor('course', 19, p), 69900); assert.equal(priceFor('course', 20, p), 99900);
+  assert.equal(priceFor('bundle', 0, p), 79800); assert.equal(priceFor('bundle', 5, p), 95800); assert.equal(priceFor('bundle', 20, p), 119800);
   assert.equal(priceFor('one-on-one', 0, p), 49900);
 });
 
@@ -117,8 +117,8 @@ test('bundle: one payment grants course AND 1-on-1', async (t) => {
   const s = await setup(); t.after(s.close);
   await s.signIn('ravi', 'ravi@x.com');
   const o = (await s.call('ravi', 'POST', '/orders', { productId: 'bundle' })).json;
-  assert.equal(o.checkout.amount, 129900);
-  await s.hook(s.captured(o.checkout.order_id, 129900));
+  assert.equal(o.checkout.amount, 79800);
+  await s.hook(s.captured(o.checkout.order_id, 79800));
   assert.equal((await s.call('ravi', 'GET', '/enrollment/c1')).json.state, 'enrolled');
   assert.equal((await s.call('ravi', 'GET', '/enrollment/one-on-one')).json.state, 'enrolled');
 });

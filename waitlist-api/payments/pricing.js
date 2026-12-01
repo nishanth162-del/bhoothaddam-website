@@ -12,7 +12,8 @@ export function loadPricing(file = new URL('../../src/data/site.json', import.me
 /**
  * Price in paise for the next buyer, given how many PAID orders the product already has.
  * course: founding price for the first `foundingSeats`, then `course` for the next `courseNextSeats`, then `courseActual`.
- * bundle: `bundle` for the first `bundleSeats`, then `bundleActual`. 1-on-1: `oneOnOne`.
+ * bundle: 20% off the course (at its current tier) + one 1-on-1. `paidCount` for a bundle is the COURSE's paid
+ * count, so the bundle follows the course tier. 1-on-1: `oneOnOne`.
  */
 export function priceFor(productId, paidCount, p) {
   const rs = (n) => Math.round(n * 100);
@@ -21,7 +22,10 @@ export function priceFor(productId, paidCount, p) {
     if (paidCount < p.foundingSeats + p.courseNextSeats) return rs(p.course);
     return rs(p.courseActual);
   }
-  if (productId === 'bundle') return rs(paidCount < p.bundleSeats ? p.bundle : p.bundleActual);
+  if (productId === 'bundle') {
+    const coursePaise = priceFor('course', paidCount, p);
+    return Math.round((coursePaise + rs(p.oneOnOne)) * 0.8 / 100) * 100; // whole rupees: 798 / 958 / 1198
+  }
   if (productId === 'one-on-one') return rs(p.oneOnOne);
   throw new Error(`unknown product ${productId}`);
 }

@@ -23,7 +23,8 @@ export async function handleCreateOrder({ token, body, ip }, deps) {
     if (have.every(Boolean)) return bad('You already have this.', 409);
     const { order, reused } = await pay.createOrderOnce({
       userId: user.id, productId,
-      price: async () => priceFor(productId, await pay.paidCount(productId), deps.pricing),
+      // Bundle price follows the COURSE tier, so price it by the course's paid count, not the bundle's.
+      price: async () => priceFor(productId, await pay.paidCount(productId === 'bundle' ? 'course' : productId), deps.pricing),
       createRemote: (row) => razorpay.createOrder({ amount: row.amount_paise, receipt: row.id, notes: { order: row.id, product: productId } }),
     });
     log.info(`order ${reused ? 'reused' : 'created'} id=${order.id} product=${productId} amount=${order.amount_paise} user=${user.id}`);

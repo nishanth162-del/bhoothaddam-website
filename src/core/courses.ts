@@ -28,6 +28,13 @@ export const lp = (lang: 'te' | 'en', o: PL) => o[lang] || o.en;
 export const money = (n: number) => `${site.pricing.currency}${n.toLocaleString('en-IN')}`;
 export const priceOf = (key: string) => (site.pricing as unknown as Record<string, number>)[key];
 
+/** Bundle price range (20% off course + 1-on-1), from the founding tier to the final tier. Whole rupees. */
+export const bundleRange = () => {
+  const p = site.pricing;
+  const at = (coursePrice: number) => Math.round((coursePrice + p.oneOnOne) * 0.8);
+  return { low: at(p.founding), high: at(p.courseActual), fullLow: p.founding + p.oneOnOne, fullHigh: p.courseActual + p.oneOnOne };
+};
+
 export type Access = 'free_preview' | 'needs_signin' | 'needs_enroll' | 'granted';
 /**
  * UI-level access hint ONLY. The real decision is made by the server inside getLessonStream().
