@@ -22,14 +22,18 @@ export interface EnrollmentProvider {
 }
 
 export const validateWhatsapp = (v: string) => /^\+?\d{10,15}$/.test(v.replace(/[\s-]/g, ''));
-const WL = (id: string) => `bh-waitlist:${id}`;           // only a boolean "I joined" flag, never name/number
+const WL = (id: string) => `bh-waitlist:${id}`;           // "I joined" flag — 'anon' (no account) or 'account' ('1' = older builds, treated as 'account'); never name/number
 const PV = (id: string) => `bh-preview-state:${id}`;      // preview-mode override (see auth.previewEnabled)
 const read = (k: string) => { try { return sessionStorage.getItem(k) ?? localStorage.getItem(k); } catch { return null; } };
 
 function createWaitlistMock(): EnrollmentProvider {
   const getState = async (courseId: string): Promise<EnrollmentState> => {
     const pv = read(PV(courseId)); if (pv) return pv as EnrollmentState;
-    const local: EnrollmentState = read(WL(courseId)) ? 'waitlisted' : 'not_enrolled';
+    const flag = read(WL(courseId));
+    // A signed-out browser counts as waitlisted only when it joined WITHOUT an account ('anon'). A flag left
+    // by an account ('1' from older builds, 'account') is stale once that account signs out — ignore it.
+    const signedIn = !!auth.getUser();
+    const local: EnrollmentState = (flag === 'anon' || (flag !== null && signedIn)) ? 'waitlisted' : 'not_enrolled';
     if (auth.live && auth.getUser()) { // signed in: the server's answer wins (it also knows waitlist signups from other devices)
       try { const r = await api<{ state: EnrollmentState }>(`/enrollment/${encodeURIComponent(courseId)}`); if (r.status === 200 && r.json?.state) return r.json.state === 'not_enrolled' ? local : r.json.state; } catch { /* fall back */ }
     }
@@ -54,7 +58,9 @@ function createWaitlistMock(): EnrollmentProvider {
       }
       const u = auth.getUser(); // signed in without a number yet → save it on the account, so the signup links to it
       if (auth.live && u && !u.whatsapp) void auth.updateProfile({ whatsapp });
-      try { localStorage.setItem(WL(productId === 'course' || productId === 'bundle' ? 'c1' : productId), '1'); } catch { /* ignore */ }
+      // Tag how the browser joined: 'anon' may outlive a visit (no account to sign out of); 'account' is
+      // owned by the server and cleared on sign-out. Older builds wrote '1', treated as 'account'.
+      try { localStorage.setItem(WL(productId === 'course' || productId === 'bundle' ? 'c1' : productId), auth.getUser() ? 'account' : 'anon'); } catch { /* ignore */ }
       window.dispatchEvent(new Event('bh-enroll'));
       return { ok: true, state: 'waitlisted', via };
     },
