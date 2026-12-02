@@ -36,6 +36,7 @@ for (const p of cdata.products) pages.push([`/checkout/${p.slug}`, `Waitlist: ${
 pages.push(['/account', 'Account — Bhoothaddam', 'Your Bhoothaddam account.', og, NOINDEX]);
 pages.push(['/login', 'Sign in — Bhoothaddam', 'Sign in or create your Bhoothaddam account.', og, NOINDEX]);
 pages.push(['/admin', 'Admin — Bhoothaddam', 'Admin.', og, NOINDEX]);
+pages.push(['/downloads', 'Course downloads — Bhoothaddam', 'Project files and templates for the course.', og, NOINDEX]);
 
 const render = (title, desc, url, img, robots = 'index,follow') =>
   tpl.replaceAll('__TITLE__', esc(title)).replaceAll('__DESC__', esc(desc)).replaceAll('__URL__', url).replaceAll('__IMG__', img).replaceAll('__ROBOTS__', robots);

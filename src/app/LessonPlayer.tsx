@@ -3,6 +3,7 @@ import { Link, Lens, useLang } from '../lib';
 import { useAuth, type User } from '../core/auth';
 import { useLessonAccess, lp } from '../core/courses';
 import { getLessonStream, attachStream, type StreamResult } from '../core/stream';
+import { useProgress, saveProgress } from '../core/progress';
 
 /**
  * Faint moving label with the viewer's email over the video. It can't stop screen recording (nothing can),
@@ -24,21 +25,42 @@ export default function LessonPlayer({ lessonId }: { lessonId: string }) {
   const { found, access } = useLessonAccess(lessonId);
   const [res, setRes] = useState<StreamResult | null>(null);
   const video = useRef<HTMLVideoElement>(null); const box = useRef<HTMLDivElement>(null);
+  const progress = useProgress(found?.course.id ?? 'c1');
+  const savedPos = useRef(0); savedPos.current = progress?.lessons[lessonId]?.position ?? 0;
+  const isDone = !!progress?.lessons[lessonId]?.completed;
 
   useEffect(() => {
     let off = false; setRes(null);
     if (access === 'needs_signin') { setRes({ status: 'needs_signin' }); return; }
-    if (access === 'needs_enroll') { setRes({ status: 'locked' }); return; } // UI hint only; the server re-checks every request
+    if (access === 'needs_enroll' && !user?.admin) { setRes({ status: 'locked' }); return; } // UI hint only (admins may preview); the server re-checks every request
     getLessonStream(lessonId).then((r) => { if (!off) setRes(r); }).catch(() => { if (!off) setRes({ status: 'error' }); });
     return () => { off = true; };
-  }, [lessonId, access]);
+  }, [lessonId, access, user?.admin]);
 
   useEffect(() => {
     if (res?.status !== 'ready' || res.kind !== 'hls' || !video.current) return;
     let stop = () => {}; let off = false;
-    attachStream(video.current, res.url).then((s) => { if (off) s(); else stop = s; }).catch(() => setRes({ status: 'error' }));
-    return () => { off = true; stop(); };
-  }, [res]);
+    const v = video.current;
+    attachStream(v, res.url).then((s) => { if (off) s(); else stop = s; }).catch(() => setRes({ status: 'error' }));
+    // Progress: resume where they left off; save every ~15 s and on pause; mark done at the end (or past 95%).
+    let resumed = false; let marked = false;
+    const onMeta = () => {
+      const at = savedPos.current;
+      if (!resumed && at > 10 && (!v.duration || at < v.duration - 15)) { v.currentTime = at; resumed = true; }
+    };
+    const onTime = () => {
+      if (!v.duration) return;
+      if (!marked && v.currentTime >= v.duration * 0.95) { marked = true; saveProgress(lessonId, v.currentTime, { completed: true }); return; }
+      saveProgress(lessonId, v.currentTime);
+    };
+    const onPause = () => { if (v.currentTime > 1) saveProgress(lessonId, v.currentTime, { now: true }); };
+    const onEnded = () => { if (!marked) { marked = true; saveProgress(lessonId, v.duration || v.currentTime, { completed: true }); } };
+    v.addEventListener('loadedmetadata', onMeta); v.addEventListener('timeupdate', onTime); v.addEventListener('pause', onPause); v.addEventListener('ended', onEnded);
+    return () => {
+      off = true; if (v.currentTime > 1) saveProgress(lessonId, v.currentTime, { now: true });
+      v.removeEventListener('loadedmetadata', onMeta); v.removeEventListener('timeupdate', onTime); v.removeEventListener('pause', onPause); v.removeEventListener('ended', onEnded); stop();
+    };
+  }, [res, lessonId]);
 
   /** Fullscreen the whole box (video + watermark), not the bare <video>. iPhone only allows native video fullscreen. */
   const fullscreen = () => {
@@ -59,11 +81,17 @@ export default function LessonPlayer({ lessonId }: { lessonId: string }) {
   }
   if (res?.status === 'ready') {
     return (
+      <>
       <div className="player hls" ref={box} onContextMenu={(e) => e.preventDefault()}>
+        {res.draft && <span className="draft-badge">{t('డ్రాఫ్ట్ — అడ్మిన్ మాత్రమే చూడగలరు', 'DRAFT — only admins can see this')}</span>}
         <video ref={video} controls playsInline controlsList="nodownload noremoteplayback nofullscreen" disablePictureInPicture />
         <Watermark user={user} />
         <button className="fs-btn" onClick={fullscreen} aria-label={t('ఫుల్ స్క్రీన్', 'Fullscreen')} title={t('ఫుల్ స్క్రీన్', 'Fullscreen')}>⛶</button>
       </div>
+      {user && <div className="row lesson-actions">{isDone
+        ? <span className="tag ok">✓ {t('పూర్తి అయింది', 'Completed')}</span>
+        : <button className="btn ghost small" onClick={() => saveProgress(lessonId, video.current?.currentTime ?? 0, { completed: true })}>{t('పూర్తి అయినట్టు గుర్తించండి', 'Mark as done')}</button>}</div>}
+      </>
     );
   }
   let msg: string, cta: JSX.Element | null = null;

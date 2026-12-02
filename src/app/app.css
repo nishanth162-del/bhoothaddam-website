@@ -46,3 +46,17 @@
 .devices{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}.devices h3{margin:0 0 6px}
 .devices ul{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}.devices li{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--panel2);border-radius:12px;padding:10px 14px}
 .btn.small{padding:6px 12px;font-size:.85rem}
+
+/* Course delivery: progress, done ticks, resources, draft badge */
+.prog{display:grid;gap:4px;margin:10px 0}.prog::before{content:'';display:block;height:6px;border-radius:99px;background:var(--panel2);grid-area:1/1}.prog i{grid-area:1/1;height:6px;border-radius:99px;background:var(--green);display:block}
+.mod li.done a,.lesson-list li.done a{color:var(--muted)}.mod li.done span,.lesson-list li.done a::first-letter{color:var(--green)}
+.tag.ok{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.resources{margin:14px 0;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}.resources h3{margin:0 0 8px;font-size:1rem}.resources ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}.resources a{color:var(--amber);font-weight:600}
+.draft-badge{position:absolute;top:8px;left:8px;z-index:3;background:#b45309;color:#fff;font-size:.75rem;font-weight:700;padding:4px 10px;border-radius:99px}
+.lesson-actions{margin:10px 0}
+.adm-table .field.date{margin:0;padding:6px 8px;width:auto;font-size:.85rem}
+
+/* Downloads + admin attachments */
+.dl-group{margin:16px 0;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}.dl-group h3{margin:0 0 8px;font-size:1rem}
+.dl-group ul,.attach-list{list-style:none;padding:0;margin:0;display:grid;gap:6px}.dl-group li{display:flex;justify-content:space-between;gap:10px}.dl-group a{color:var(--amber);font-weight:600}
+.attach .row{margin:10px 0 4px;align-items:center}.attach .field{margin:0;width:auto;flex:1 1 180px}.attach-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel2);border-radius:10px;padding:8px 12px}

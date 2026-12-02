@@ -56,7 +56,8 @@ export async function handleEmailStart({ body, ip }, { store, mailer, limiters, 
 }
 
 /** Step 2 of email sign-in: check the code, create/find the user, start a session. */
-export async function handleEmailVerify({ body, ip, userAgent }, { store, limiters, log }) {
+export async function handleEmailVerify({ body, ip, userAgent }, deps) {
+  const { store, limiters, log } = deps;
   const email = normEmail(body?.email);
   const code = typeof body?.code === 'string' ? body.code.replace(/\s/g, '') : '';
   if (!validEmail(email) || !/^\d{6}$/.test(code)) return bad('Enter the 6-digit code from the email.');
@@ -74,7 +75,7 @@ export async function handleEmailVerify({ body, ip, userAgent }, { store, limite
     const user = await store.upsertUserByEmail({ email, name });
     const token = await startSession(store, user, userAgent);
     log.info(`signed in (email) user=${user.id}`);
-    return { status: 200, json: { ok: true, user: publicUser(user) }, session: { token } };
+    return { status: 200, json: { ok: true, user: { ...publicUser(user), admin: !!deps.admins?.has(user.email) } }, session: { token } };
   } catch (e) {
     log.error(`EMAIL VERIFY FAILED ${maskEmail(email)}: ${e.message}`);
     return bad('Could not sign you in. Please try again.', 500);
@@ -82,7 +83,8 @@ export async function handleEmailVerify({ body, ip, userAgent }, { store, limite
 }
 
 /** Google sign-in: the browser sends Google's ID token; we verify it with Google's keys, never trust it as-is. */
-export async function handleGoogle({ body, ip, userAgent }, { store, google, limiters, log }) {
+export async function handleGoogle({ body, ip, userAgent }, deps) {
+  const { store, google, limiters, log } = deps;
   if (!google.ready) return bad('Google sign-in is not available yet.', 503);
   const credential = typeof body?.credential === 'string' ? body.credential : '';
   if (!credential || credential.length > 4096) return bad('Missing Google sign-in token.');
@@ -96,7 +98,7 @@ export async function handleGoogle({ body, ip, userAgent }, { store, google, lim
     const user = await store.upsertUserByGoogle({ sub: String(p.sub), email, name: cleanName(p.name).slice(0, 100) || null });
     const token = await startSession(store, user, userAgent);
     log.info(`signed in (google) user=${user.id}`);
-    return { status: 200, json: { ok: true, user: publicUser(user) }, session: { token } };
+    return { status: 200, json: { ok: true, user: { ...publicUser(user), admin: !!deps.admins?.has(user.email) } }, session: { token } };
   } catch (e) {
     log.error(`GOOGLE SIGN-IN FAILED ${maskEmail(email)}: ${e.message}`);
     return bad('Could not sign you in. Please try again.', 500);
@@ -130,7 +132,7 @@ export async function handleUpdateMe({ token, body }, deps) {
     const user = await currentUser(token, deps);
     if (!user) return bad('signed out', 401);
     const u = await deps.store.updateUser(user.id, { name, whatsapp });
-    return { status: 200, json: { ok: true, user: publicUser(u) } };
+    return { status: 200, json: { ok: true, user: { ...publicUser(u), admin: !!deps.admins?.has(u.email) } } };
   } catch (e) { deps.log.error(`UPDATE ME FAILED: ${e.message}`); return bad('Could not save. Please try again.', 500); }
 }
 

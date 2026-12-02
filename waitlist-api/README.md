@@ -177,3 +177,34 @@ Site: `site.json → paymentsOpen: false` keeps the waitlist. `true` shows Pay n
 - **Max 4 devices:** a 5th sign-in signs out the least recently used session. `GET /api/sessions` (device label + date, no tokens), `POST /api/sessions/:id/revoke`, `POST /api/auth/signout-all`.
 - **Sign out:** the session row is revoked and the HttpOnly cookie cleared; the site also forgets the account locally (header hint, notes) and turns off Google's auto-select.
 - **Admin → Orders:** `GET /api/admin/orders` — buyer, product, amount, status, Razorpay payment id, plus paid revenue.
+
+## Course delivery (Dec 2026) — publish lessons without a deploy
+Lesson **structure** (modules, titles, free preview) stays in `src/data/courses.json`. Lesson **delivery** lives in the database (`migrations/006_course_delivery.sql`):
+- `lesson_media` — the lesson's video (R2 folder + key version + duration), `draft`/`live`, optional `release_at` unlock date. Written by `scripts/encode-lesson.mjs` as **draft** (only admins can watch, with a DRAFT badge). Publish / unpublish / set the unlock date in **/admin → Content**. A re-upload makes a new version and goes back to draft. (`lesson-videos.json` is now only a legacy fallback.)
+- `lesson_progress` — position + completed per student and lesson. The player resumes where they left off, saves every ~15 s and on pause, and marks done at 95% or "Mark as done". Done stays done.
+- `lesson_resources` — files per lesson in the private bucket (`resources/<lesson>/<file>`), added with `node waitlist-api/scripts/upload-resource.mjs m1-l1 "C:\path\file.blend" "Title"`. Shown as short-lived links only to people who can watch the lesson.
+
+| Endpoint | |
+|---|---|
+| `POST /api/lessons/:id/stream` | adds `scheduled` (+ `releaseAt`) and `draft` (admin preview) |
+| `GET /api/progress?course=c1` · `POST /api/progress {lessonId, position, completed}` | progress (signed in; only lessons you can watch) |
+| `GET /api/lessons/:id/resources` | download links (or just a count when locked) |
+| `GET /api/admin/content` · `POST /api/admin/content/:lessonId {status?, releaseAt?}` | admin content control (audit-logged) |
+
+Access rule (one place, `decide()` in `accounts/lessons.js`): no video / draft → coming; unlock date ahead → scheduled; free preview → everyone; else signed in + entitlement. Admins can watch drafts and scheduled lessons.
+
+## Attachments + Downloads page (Dec 2026)
+Files for viewers: project files, templates, skill files, PDFs. A file belongs to one lesson (`m1-l2`) or the **whole course** (`course:c1`), stored in the private bucket under `resources/<lesson or course-c1>/<file name>`.
+- **Upload from the browser:** `/admin → Content → Attachments` — pick "Whole course" or a lesson, choose the file (≤ 500 MB), Upload. The browser sends the file **straight to R2** with a 15-minute signed link; the API then checks it arrived and records it. Delete removes the record and the file. Programs (`.exe .bat .sh .msi …`) are refused — zip them. All audit-logged.
+- **Or from the PC:** `node waitlist-api/scripts/upload-resource.mjs course:c1 "C:\path\skills.zip" "Skills pack"` (or a lesson id).
+- **Students:** `/downloads` lists every file — course-wide first, then by lesson. Enrolled students (and admins) get short-lived links; others see the list locked. Free-preview lesson files are open to everyone. The lesson page still shows its own files.
+
+| Endpoint | |
+|---|---|
+| `GET /api/courses/:courseId/downloads` | grouped files; links only if allowed |
+| `POST /api/admin/resources/upload-url {target, fileName, size}` | 15-min PUT link to the private bucket |
+| `POST /api/admin/resources {target, key, title}` · `GET /api/admin/resources` · `POST /api/admin/resources/:id/delete` | record / list / delete |
+
+**R2 setup for browser uploads:** the API's R2 token on Render must be **Object Read & Write** (scoped to the `bhoothaddam-lessons` bucket only), and the bucket's CORS rule must allow `PUT`:
+`[{"AllowedOrigins":["https://bhoothaddam.in","https://www.bhoothaddam.in"],"AllowedMethods":["GET","HEAD","PUT"],"AllowedHeaders":["*"],"MaxAgeSeconds":86400}]`
+(With a read-only token, uploads from the admin page fail and only the PC script works.)
