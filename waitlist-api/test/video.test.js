@@ -40,7 +40,7 @@ async function setup() {
     store, log: silent, admins: new Set(['boss@bh.in']),
     mailer: { ready: true, async sendLoginCode(m) { sent.push(m); } }, google: { ready: false },
     limiters: { ip: createRateLimiter({ max: 1000 }), email: createRateLimiter({ max: 1000 }) },
-    catalog: loadCatalog(), video: { ready: false },
+    catalog: loadCatalog(new URL('./fixtures/courses.json', import.meta.url)), video: { ready: false },
     videos: { 'm1-l1': { hls: 'lessons/m1-l1/v1', v: 1 }, 'm1-l2': { hls: 'lessons/m1-l2/v2', v: 2 } },
     r2: { ready: true, ttlSec: 10800, presign: (k) => `https://r2.example/${k}?sig=1`, getText: async (k) => files[k] ?? null },
   };

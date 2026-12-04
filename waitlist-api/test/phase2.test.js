@@ -19,7 +19,7 @@ async function setup({ videos = { 'm1-l1': 'vid-free', 'm1-l2': 'vid-paid' }, vi
     store, log: silent, admins: new Set(['boss@bh.in']),
     mailer: { ready: true, async sendLoginCode(m) { sent.push(m); } }, google: { ready: false },
     limiters: { ip: createRateLimiter({ max: 1000 }), email: createRateLimiter({ max: 1000 }) },
-    catalog: loadCatalog(), videos,
+    catalog: loadCatalog(new URL('./fixtures/courses.json', import.meta.url)), videos,
     video: { ready: videoReady, sign: (v) => ({ url: `https://player.mediadelivery.net/embed/1/${v}?token=t&expires=9`, expiresAt: 9000 }) },
   };
   const app = express(); app.use('/api', express.json(), accountsRouter({ allowed: new Set([SITE]), log: silent, deps }));
@@ -97,7 +97,7 @@ test('Bunny embed token = hex SHA256(key + videoId + expires), short-lived', () 
 });
 
 test('catalog matches the site course data (1 free preview lesson today)', () => {
-  const c = loadCatalog(); assert.equal(c.size, 30);
+  const c = loadCatalog(new URL('./fixtures/courses.json', import.meta.url)); assert.equal(c.size, 30);
   assert.equal(c.get('m1-l1').courseId, 'c1'); assert.equal(c.get('m1-l1').freePreview, true); assert.equal(c.get('m1-l1').order, 0);
   assert.equal([...c.values()].filter((l) => l.freePreview).length, 1);
 });

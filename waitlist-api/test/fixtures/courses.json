@@ -1,0 +1,435 @@
+{
+ "_note": "Placeholder metadata. No lesson video exists yet. Prices live in site.json (pricing); products reference them via pricingKey.",
+ "courses": [
+  {
+   "id": "c1",
+   "slug": "make-3d-explainers",
+   "pricingKey": "course",
+   "status": "waitlist",
+   "title": {
+    "en": "Make 3D explainers like Bhoothaddam",
+    "te": "భూతద్దం లాంటి 3D ఎక్స్‌ప్లైనర్లు తయారు చేయండి"
+   },
+   "tagline": {
+    "en": "10 short modules. Screen recording + voice-over. Faceless.",
+    "te": "10 చిన్న మాడ్యూళ్లు. స్క్రీన్ రికార్డింగ్ + వాయిస్-ఓవర్. ముఖం చూపించక్కర్లేదు."
+   },
+   "modules": [
+    {
+     "id": "m1",
+     "title": {
+      "en": "Finding a topic that zooms",
+      "te": "జూమ్ చేయదగిన టాపిక్ ఎంచుకోవడం"
+     },
+     "status": "planned",
+     "lessons": [
+      {
+       "id": "m1-l1",
+       "title": {
+        "en": "The tiny-action test"
+       },
+       "durationMin": 8,
+       "freePreview": true,
+       "locked": false
+      },
+      {
+       "id": "m1-l2",
+       "title": {
+        "en": "Everyday thing → hidden system"
+       },
+       "durationMin": 9,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m1-l3",
+       "title": {
+        "en": "Picking your first topic"
+       },
+       "durationMin": 10,
+       "freePreview": false,
+       "locked": true
+      }
+     ]
+    },
+    {
+     "id": "m2",
+     "title": {
+      "en": "Research with real numbers",
+      "te": "నిజమైన సంఖ్యలతో రీసెర్చ్"
+     },
+     "status": "planned",
+     "lessons": [
+      {
+       "id": "m2-l1",
+       "title": {
+        "en": "Where real numbers come from"
+       },
+       "durationMin": 9,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m2-l2",
+       "title": {
+        "en": "Sourcing: IMD, ISRO, government sites"
+       },
+       "durationMin": 10,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m2-l3",
+       "title": {
+        "en": "Units, sanity checks and fact cards"
+       },
+       "durationMin": 6,
+       "freePreview": false,
+       "locked": true
+      }
+     ]
+    },
+    {
+     "id": "m3",
+     "title": {
+      "en": "Writing a 50-second script",
+      "te": "50 సెకన్ల స్క్రిప్ట్ రాయడం"
+     },
+     "status": "planned",
+     "lessons": [
+      {
+       "id": "m3-l1",
+       "title": {
+        "en": "The hook in 3 seconds"
+       },
+       "durationMin": 10,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m3-l2",
+       "title": {
+        "en": "Beats and timing"
+       },
+       "durationMin": 6,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m3-l3",
+       "title": {
+        "en": "Writing for a voice-over"
+       },
+       "durationMin": 7,
+       "freePreview": false,
+       "locked": true
+      }
+     ]
+    },
+    {
+     "id": "m4",
+     "title": {
+      "en": "Blender in an hour",
+      "te": "ఒక గంటలో Blender"
+     },
+     "status": "planned",
+     "lessons": [
+      {
+       "id": "m4-l1",
+       "title": {
+        "en": "The interface, minus the fear"
+       },
+       "durationMin": 6,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m4-l2",
+       "title": {
+        "en": "Modelling simple shapes"
+       },
+       "durationMin": 7,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m4-l3",
+       "title": {
+        "en": "Materials that look right"
+       },
+       "durationMin": 8,
+       "freePreview": false,
+       "locked": true
+      }
+     ]
+    },
+    {
+     "id": "m5",
+     "title": {
+      "en": "Building the scene",
+      "te": "సీన్ నిర్మించడం"
+     },
+     "status": "planned",
+     "lessons": [
+      {
+       "id": "m5-l1",
+       "title": {
+        "en": "Blocking out the set"
+       },
+       "durationMin": 7,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m5-l2",
+       "title": {
+        "en": "Props and detail"
+       },
+       "durationMin": 8,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m5-l3",
+       "title": {
+        "en": "Cameras for vertical video"
+       },
+       "durationMin": 5,
+       "freePreview": false,
+       "locked": true
+      }
+     ]
+    },
+    {
+     "id": "m6",
+     "title": {
+      "en": "The lens cutaway",
+      "te": "లెన్స్ కట్‌అవే"
+     },
+     "status": "planned",
+     "lessons": [
+      {
+       "id": "m6-l1",
+       "title": {
+        "en": "Designing the zoom-through"
+       },
+       "durationMin": 8,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m6-l2",
+       "title": {
+        "en": "Building the inside view"
+       },
+       "durationMin": 5,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m6-l3",
+       "title": {
+        "en": "Making the transition smooth"
+       },
+       "durationMin": 9,
+       "freePreview": false,
+       "locked": true
+      }
+     ]
+    },
+    {
+     "id": "m7",
+     "title": {
+      "en": "Light and render",
+      "te": "లైటింగ్, రెండర్"
+     },
+     "status": "planned",
+     "lessons": [
+      {
+       "id": "m7-l1",
+       "title": {
+        "en": "Lighting a scene"
+       },
+       "durationMin": 5,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m7-l2",
+       "title": {
+        "en": "Eevee settings that matter"
+       },
+       "durationMin": 9,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m7-l3",
+       "title": {
+        "en": "Rendering without melting your laptop"
+       },
+       "durationMin": 7,
+       "freePreview": false,
+       "locked": true
+      }
+     ]
+    },
+    {
+     "id": "m8",
+     "title": {
+      "en": "Voice-over and subtitles",
+      "te": "వాయిస్-ఓవర్, సబ్‌టైటిళ్లు"
+     },
+     "status": "planned",
+     "lessons": [
+      {
+       "id": "m8-l1",
+       "title": {
+        "en": "Recording clean voice-over"
+       },
+       "durationMin": 9,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m8-l2",
+       "title": {
+        "en": "Romanized subtitles"
+       },
+       "durationMin": 7,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m8-l3",
+       "title": {
+        "en": "Number-only labels"
+       },
+       "durationMin": 6,
+       "freePreview": false,
+       "locked": true
+      }
+     ]
+    },
+    {
+     "id": "m9",
+     "title": {
+      "en": "Edit and export",
+      "te": "ఎడిట్, ఎక్స్‌పోర్ట్"
+     },
+     "status": "planned",
+     "lessons": [
+      {
+       "id": "m9-l1",
+       "title": {
+        "en": "Cutting to the voice"
+       },
+       "durationMin": 7,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m9-l2",
+       "title": {
+        "en": "Reels / Shorts export settings"
+       },
+       "durationMin": 6,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m9-l3",
+       "title": {
+        "en": "Thumbnails and end cards"
+       },
+       "durationMin": 8,
+       "freePreview": false,
+       "locked": true
+      }
+     ]
+    },
+    {
+     "id": "m10",
+     "title": {
+      "en": "Publish and learn",
+      "te": "పబ్లిష్ చేసి నేర్చుకోవడం"
+     },
+     "status": "planned",
+     "lessons": [
+      {
+       "id": "m10-l1",
+       "title": {
+        "en": "Posting and reading your analytics"
+       },
+       "durationMin": 6,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m10-l2",
+       "title": {
+        "en": "What worked for me, with real numbers"
+       },
+       "durationMin": 8,
+       "freePreview": false,
+       "locked": true
+      },
+      {
+       "id": "m10-l3",
+       "title": {
+        "en": "Your next 10 videos"
+       },
+       "durationMin": 9,
+       "freePreview": false,
+       "locked": true
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "products": [
+  {
+   "id": "course",
+   "slug": "make-3d-explainers",
+   "kind": "course",
+   "pricingKey": "course",
+   "title": {
+    "en": "The recorded course",
+    "te": "రికార్డెడ్ కోర్సు"
+   },
+   "blurb": {
+    "en": "10 modules, 5–10 min lessons.",
+    "te": "10 మాడ్యూళ్లు, 5–10 నిమిషాల లెసన్లు."
+   }
+  },
+  {
+   "id": "one-on-one",
+   "slug": "one-on-one",
+   "kind": "session",
+   "pricingKey": "oneOnOne",
+   "title": {
+    "en": "1-on-1 session",
+    "te": "1-on-1 సెషన్"
+   },
+   "blurb": {
+    "en": "30 minutes, personal help with your video.",
+    "te": "30 నిమిషాలు, మీ వీడియోకు వ్యక్తిగత సహాయం."
+   }
+  },
+  {
+   "id": "bundle",
+   "slug": "bundle",
+   "kind": "bundle",
+   "pricingKey": "bundle",
+   "title": {
+    "en": "Course + one 1-on-1",
+    "te": "కోర్సు + ఒక 1-on-1"
+   },
+   "blurb": {
+    "en": "The course and one 30-minute session.",
+    "te": "కోర్సు + ఒక 30 నిమిషాల సెషన్."
+   }
+  }
+ ]
+}
