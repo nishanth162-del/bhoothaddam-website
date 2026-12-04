@@ -4,7 +4,7 @@
 //   node waitlist-api/scripts/encode-lesson.mjs m1-l1 "C:\path\to\lesson.mp4"
 //
 // What it does:
-//   1. Makes a fresh random 16-byte AES key and two streams (720p + 360p) of 6-second encrypted pieces with ffmpeg.
+//   1. Makes a fresh random 16-byte AES key and three streams (1080p + 720p + 360p) of 6-second encrypted pieces with ffmpeg.
 //   2. Saves the key to the database table lesson_keys (never to R2, never to git).
 //   3. Uploads the pieces + playlists to the PRIVATE R2 bucket under lessons/<lesson>/v<N>/.
 //   4. Records the lesson in the database (lesson_media) as a DRAFT. Check it on the site as an admin, then publish it
@@ -67,13 +67,14 @@ const dur = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=durati
 const durationSec = Math.round(Number(dur.stdout.trim())) || null;
 const v = ['-c:v', 'libx264', '-preset', 'medium', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-sc_threshold', '0', '-force_key_frames', 'expr:gte(t,n_forced*6)'];
 const ff = ['-hide_banner', '-loglevel', 'error', '-stats', '-y', '-i', path.resolve(input),
-  '-filter_complex', '[0:v]split=2[a][b];[a]scale=-2:720[v720];[b]scale=-2:360[v360]',
-  '-map', '[v720]', ...(hasAudio ? ['-map', '0:a:0'] : []), '-map', '[v360]', ...(hasAudio ? ['-map', '0:a:0'] : []),
-  ...v, '-crf:v:0', '21', '-maxrate:v:0', '3000k', '-bufsize:v:0', '6000k', '-crf:v:1', '24', '-maxrate:v:1', '900k', '-bufsize:v:1', '1800k',
+  // Three levels: 1080p keeps screen-recording text sharp; 720p / 360p for slower connections (the player switches by itself).
+  '-filter_complex', '[0:v]split=3[a][b][c];[a]scale=-2:1080[v1080];[b]scale=-2:720[v720];[c]scale=-2:360[v360]',
+  ...['[v1080]', '[v720]', '[v360]'].flatMap((m) => ['-map', m, ...(hasAudio ? ['-map', '0:a:0'] : [])]),
+  ...v, '-crf:v:0', '22', '-maxrate:v:0', '4500k', '-bufsize:v:0', '9000k', '-crf:v:1', '23', '-maxrate:v:1', '2500k', '-bufsize:v:1', '5000k', '-crf:v:2', '26', '-maxrate:v:2', '800k', '-bufsize:v:2', '1600k',
   ...(hasAudio ? ['-c:a', 'aac', '-b:a', '128k', '-ac', '2'] : []),
   '-f', 'hls', '-hls_time', '6', '-hls_playlist_type', 'vod', '-hls_key_info_file', keyInfo, '-hls_flags', 'periodic_rekey', // new IV per piece
   '-hls_segment_filename', 'v%v/seg_%04d.ts', '-master_pl_name', 'master.m3u8', // relative + cwd=out → forward slashes on Windows too
-  '-var_stream_map', hasAudio ? 'v:0,a:0 v:1,a:1' : 'v:0 v:1', 'v%v/index.m3u8'];
+  '-var_stream_map', hasAudio ? 'v:0,a:0 v:1,a:1 v:2,a:2' : 'v:0 v:1 v:2', 'v%v/index.m3u8'];
 console.log(`→ encoding with ffmpeg (${hasAudio ? 'with' : 'no'} audio)…`);
 const enc = spawnSync('ffmpeg', ff, { stdio: 'inherit', cwd: out });
 fs.rmSync(keyDir, { recursive: true, force: true });

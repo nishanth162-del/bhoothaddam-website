@@ -36,7 +36,7 @@ async function setup({ razorpayReady = true, remotePayments = {}, paymentsOpen =
     store, pay, razorpay, pricing: loadPricing(), paymentsOpen, log: silent, admins: new Set(['boss@bh.in']),
     mailer: { ready: true, async sendLoginCode(m) { sent.push(m); } }, google: { ready: false },
     limiters: { ip: createRateLimiter({ max: 1000 }), email: createRateLimiter({ max: 1000 }), restore: createRateLimiter({ max: 3 }), webhook: createRateLimiter({ max: 1000 }) },
-    catalog: loadCatalog(), videos: {}, video: { ready: false }, r2: { ready: false },
+    catalog: loadCatalog(new URL('./fixtures/courses.json', import.meta.url)), videos: {}, video: { ready: false }, r2: { ready: false },
   };
   const app = express();
   app.post('/api/webhooks/razorpay', ...razorpayWebhook(deps));

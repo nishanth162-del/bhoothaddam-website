@@ -25,7 +25,7 @@ async function setup() {
     store, content, log: silent, admins: new Set(['boss@bh.in']), pay: { audit: async (e) => audit.push(e) },
     mailer: { ready: true, async sendLoginCode(m) { sent.push(m); } }, google: { ready: false },
     limiters: { ip: createRateLimiter({ max: 1000 }), email: createRateLimiter({ max: 1000 }), progress: createRateLimiter({ max: 1000 }) },
-    catalog: loadCatalog(), videos: {}, video: { ready: false },
+    catalog: loadCatalog(new URL('./fixtures/courses.json', import.meta.url)), videos: {}, video: { ready: false },
     r2: { ready: true, ttlSec: 3600, presign: (key) => `https://r2.example/${key}?sig=1`, getText: async (key) => (key.endsWith('master.m3u8') ? MASTER : null),
       presignPut: (key) => `https://r2.example/${key}?put=1`, exists: async (key) => (uploaded.has(key) ? uploaded.get(key) : null), remove: async (key) => { removed.push(key); uploaded.delete(key); } },
   };

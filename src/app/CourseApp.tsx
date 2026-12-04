@@ -68,13 +68,13 @@ function CourseDetail({ slug }: { slug: string }) {
         <div>
           <Honesty />
           <h2>{t('సిలబస్', 'Curriculum')}</h2>
-          <p className="muted small">{t('ఇవి డ్రాఫ్ట్ మాడ్యూళ్లు. రికార్డింగ్ మొదలయ్యాక కొత్త లెసన్లు ప్రతి వారం కలుపుతా. డ్రాప్ తేదీ త్వరలో.', 'These are draft modules. New lessons added weekly once recording starts. Drop dates to be announced.')}</p>
+          <p className="muted small">{t('8 ఎపిసోడ్లు, ప్రతి దానితో ఒక skill file. కొత్త ఎపిసోడ్లు రికార్డ్ అయిన వెంటనే వస్తాయి.', '8 episodes, each with a skill file. New episodes go live as soon as they’re recorded.')}</p>
           {c.modules.map((m, i) => (
             <details key={m.id} className="mod" open={i === 0}>
-              <summary><i>{i + 1}</i><b>{lp(lang, m.title)}</b><span className="muted">{m.lessons.length} {t('లెసన్లు', 'lessons')} · {t('తేదీ త్వరలో', 'date TBA')}</span></summary>
+              <summary><i>{i + 1}</i><b>{lp(lang, m.title)}</b><span className="muted">{m.lessons.length} {m.lessons.length === 1 ? t('ఎపిసోడ్', 'episode') : t('ఎపిసోడ్లు', 'episodes')}</span></summary>
               <ul>{m.lessons.map((ls) => (
                 <li key={ls.id} className={progress?.lessons[ls.id]?.completed ? 'done' : undefined}><Link to={`/lesson/${ls.id}`}><span>{icon(ls.id, ls.freePreview)}</span> {lp(lang, ls.title)}
-                  {ls.freePreview && <em className="hand"> {t('ఫ్రీ ప్రివ్యూ', 'free preview')}</em>}<small className="muted"> · ~{ls.durationMin} {t('నిమి (ప్లాన్)', 'min (planned)')}</small></Link></li>
+                  {ls.freePreview && <em className="hand"> {t('ఫ్రీ ప్రివ్యూ', 'free preview')}</em>}<small className="muted"> · ~{ls.durationMin} {t('నిమి', 'min')}</small></Link></li>
               ))}</ul>
             </details>
           ))}
@@ -100,7 +100,7 @@ function EnrolledPanel() {
     <div className="status ok"><b>{t('మీరు కోర్సులో ఉన్నారు ✓', 'You’re in ✓')}</b>
       {p && p.total > 0 && <div className="prog" aria-label={`${p.completed} / ${p.total}`}><i style={{ width: `${Math.round((p.completed / p.total) * 100)}%` }} /><small className="muted">{p.completed}/{p.total} {t('లెసన్లు పూర్తి', 'lessons done')}</small></div>}
       <Link to="/downloads" className="more small">📎 {t('కోర్సు ఫైళ్లు', 'Course downloads')} →</Link>
-      <Link to={`/lesson/${next?.lesson.id ?? 'm1-l1'}`} className="btn primary">{started && next ? `${t('కొనసాగించండి', 'Continue')}: ${lp(lang, next.lesson.title)}` : t('లెసన్ 1 మొదలుపెట్టండి', 'Start lesson 1')}</Link>
+      <Link to={`/lesson/${next?.lesson.id ?? courses[0].modules[0].lessons[0].id}`} className="btn primary">{started && next ? `${t('కొనసాగించండి', 'Continue')}: ${lp(lang, next.lesson.title)}` : t('లెసన్ 1 మొదలుపెట్టండి', 'Start lesson 1')}</Link>
     </div>
   );
 }
