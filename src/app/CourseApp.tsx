@@ -5,6 +5,7 @@ import { useAuth, previewEnabled, api, getConfig, sessionWasExpired, isWaking, t
 import { enrollment, useEnrollment, setPreviewState, startPayment, awaitSettled, PAYMENTS_OPEN, type EnrollmentState } from '../core/enrollment';
 import { courses, products, getCourse, getProduct, findLesson, money, priceOf, bundleRange, lp, stateKeyFor, type Product } from '../core/courses';
 import LessonPlayer from './LessonPlayer';
+import { useProgress } from '../core/progress';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const totalViews = () => (Math.floor(site.stats.totalViews / 1e5) / 10).toFixed(1) + 'M+';
@@ -57,6 +58,8 @@ function CourseDetail({ slug }: { slug: string }) {
   useTitle(c ? l(c.title) : t('కోర్సు', 'Course'));
   if (!c) return <NotFoundApp />;
   const prod = getProduct(slug)!; const first = c.modules[0].lessons[0];
+  const progress = useProgress(c.id); const enrolled = state === 'enrolled';
+  const icon = (id: string, free: boolean) => (progress?.lessons[id]?.completed ? '✓' : free || enrolled ? '▶' : '🔒');
   return (
     <Page>
       <p className="crumb"><Link to="/courses">← {t('కోర్సులు', 'Courses')}</Link></p>
@@ -70,7 +73,7 @@ function CourseDetail({ slug }: { slug: string }) {
             <details key={m.id} className="mod" open={i === 0}>
               <summary><i>{i + 1}</i><b>{lp(lang, m.title)}</b><span className="muted">{m.lessons.length} {t('లెసన్లు', 'lessons')} · {t('తేదీ త్వరలో', 'date TBA')}</span></summary>
               <ul>{m.lessons.map((ls) => (
-                <li key={ls.id}><Link to={`/lesson/${ls.id}`}><span>{ls.freePreview ? '▶' : '🔒'}</span> {lp(lang, ls.title)}
+                <li key={ls.id} className={progress?.lessons[ls.id]?.completed ? 'done' : undefined}><Link to={`/lesson/${ls.id}`}><span>{icon(ls.id, ls.freePreview)}</span> {lp(lang, ls.title)}
                   {ls.freePreview && <em className="hand"> {t('ఫ్రీ ప్రివ్యూ', 'free preview')}</em>}<small className="muted"> · ~{ls.durationMin} {t('నిమి (ప్లాన్)', 'min (planned)')}</small></Link></li>
               ))}</ul>
             </details>
@@ -88,11 +91,25 @@ function CourseDetail({ slug }: { slug: string }) {
 }
 
 /* ---------- Enrollment states (must match ENROLLMENT-CONTRACT.md exactly) ---------- */
+/** Enrolled: progress bar + "Continue" to where they left off (first lesson if they haven't started). */
+function EnrolledPanel() {
+  const { t, lang } = useLang(); const p = useProgress('c1');
+  const next = p?.next ? findLesson(p.next) : undefined;
+  const started = !!p && (p.completed > 0 || Object.keys(p.lessons).length > 0);
+  return (
+    <div className="status ok"><b>{t('మీరు కోర్సులో ఉన్నారు ✓', 'You’re in ✓')}</b>
+      {p && p.total > 0 && <div className="prog" aria-label={`${p.completed} / ${p.total}`}><i style={{ width: `${Math.round((p.completed / p.total) * 100)}%` }} /><small className="muted">{p.completed}/{p.total} {t('లెసన్లు పూర్తి', 'lessons done')}</small></div>}
+      <Link to="/downloads" className="more small">📎 {t('కోర్సు ఫైళ్లు', 'Course downloads')} →</Link>
+      <Link to={`/lesson/${next?.lesson.id ?? 'm1-l1'}`} className="btn primary">{started && next ? `${t('కొనసాగించండి', 'Continue')}: ${lp(lang, next.lesson.title)}` : t('లెసన్ 1 మొదలుపెట్టండి', 'Start lesson 1')}</Link>
+    </div>
+  );
+}
+
 function StatusPanel({ state, product }: { state: EnrollmentState; product: Product }) {
   const { t } = useLang(); const key = stateKeyFor(product);
   const [msg, setMsg] = useState('');
   const recheck = async () => { const s = await enrollment.confirm(key); setMsg(s === 'enrolled' ? '' : t('ఇంకా నిర్ధారణ కాలేదు. కొద్ది సేపటి తర్వాత మళ్లీ చూడండి.', 'Not confirmed yet. Please check again in a moment.')); window.dispatchEvent(new Event('bh-enroll')); };
-  if (state === 'enrolled') return <div className="status ok"><b>{t('మీరు కోర్సులో ఉన్నారు ✓', 'You’re in ✓')}</b><Link to="/lesson/m1-l1" className="btn primary">{t('లెసన్ 1 మొదలుపెట్టండి', 'Start lesson 1')}</Link></div>;
+  if (state === 'enrolled') return <EnrolledPanel />;
   if (state === 'waitlisted') return <div className="status ok"><b>{t('వెయిట్‌లిస్ట్‌లో ఉన్నారు ✓', 'You’re on the waitlist ✓')}</b><p className="muted">{t('తెరిచినప్పుడు WhatsApp చేస్తా.', 'I’ll WhatsApp you when it opens.')}</p></div>;
   if (state === 'payment_pending') return <div className="status wait"><b>{t('మీ పేమెంట్ నిర్ధారణ అవుతోంది…', 'Confirming your payment…')}</b><p className="muted">{t('మళ్లీ చెల్లించకండి. దీనికి ఒక నిమిషం పట్టవచ్చు.', 'Please don’t pay again. This can take a minute.')}</p><button className="btn ghost" onClick={recheck}>{t('మళ్లీ చెక్ చేయండి', 'Check again')}</button>{msg && <p className="muted small">{msg}</p>}</div>;
   if (state === 'payment_failed') return <div className="status bad"><b>{t('పేమెంట్ పూర్తి కాలేదు', 'Payment didn’t complete')}</b><p className="muted">{t('ఏదీ అన్‌లాక్ కాలేదు. డబ్బులు కట్ అయితే “యాక్సెస్ రీస్టోర్” వాడండి.', 'Nothing was unlocked. If money left your account, use “Restore access”.')}</p><Link to="/account#restore" className="btn ghost">{t('యాక్సెస్ రీస్టోర్', 'Restore access')}</Link></div>;
@@ -157,10 +174,27 @@ function Checkout({ slug }: { slug: string }) {
 }
 
 /* ---------- Lesson ---------- */
+/** Files for a lesson (project files, PDFs). Links are short-lived; only shown to people who can watch the lesson. */
+function Resources({ lessonId }: { lessonId: string }) {
+  const { t } = useLang(); const [r, setR] = useState<{ resources: { id: string; title: string; size: number | null; url: string }[]; locked?: boolean; count?: number } | null>(null);
+  const { user } = useAuth();
+  useEffect(() => { let off = false; void api<{ resources: { id: string; title: string; size: number | null; url: string }[]; locked?: boolean; count?: number }>(`/lessons/${lessonId}/resources`).then((x) => { if (!off && x.status === 200 && x.json) setR(x.json); }).catch(() => {}); return () => { off = true; }; }, [lessonId, user]);
+  if (!r || (!r.resources.length && !r.locked)) return null;
+  if (r.locked) return r.count ? <p className="muted small">📎 {t(`ఈ లెసన్‌కు ${r.count} ఫైళ్లు ఉన్నాయి — కోర్సులో చేరిన వారికి.`, `${r.count} file(s) come with this lesson, for enrolled students.`)}</p> : null;
+  const mb = (n: number | null) => (n ? ` · ${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB` : '');
+  return (
+    <div className="resources"><h3>{t('ఈ లెసన్ ఫైళ్లు', 'Files for this lesson')}</h3>
+      <ul>{r.resources.map((f) => <li key={f.id}><a href={f.url} rel="noopener" download>📎 {f.title}</a><small className="muted">{mb(f.size)}</small></li>)}</ul>
+      <p className="muted small">{t('డౌన్‌లోడ్ లింకులు కొద్దిసేపు మాత్రమే పనిచేస్తాయి — పేజీ రిఫ్రెష్ చేస్తే కొత్తవి వస్తాయి.', 'Download links work for a short while; refresh the page for fresh ones.')}</p>
+    </div>
+  );
+}
+
 function LessonPage({ id }: { id: string }) {
-  const { t, lang } = useLang(); const f = findLesson(id);
+  const { t, lang } = useLang(); const f = findLesson(id); const progress = useProgress(f?.course.id ?? 'c1');
   useTitle(f ? lp(lang, f.lesson.title) : t('లెసన్', 'Lesson'));
   if (!f) return <NotFoundApp />;
+  const done = (lid: string) => !!progress?.lessons[lid]?.completed;
   return (
     <Page>
       <p className="crumb"><Link to={`/course/${f.course.slug}`}>← {t('కోర్సు', 'Course')}</Link></p>
@@ -168,14 +202,15 @@ function LessonPage({ id }: { id: string }) {
         <div>
           <LessonPlayer lessonId={id} />
           <small className="tag">{t('మాడ్యూల్', 'Module')} {f.course.modules.indexOf(f.module) + 1} · {lp(lang, f.module.title)}</small>
-          <h1 className="h1s">{lp(lang, f.lesson.title)}</h1>
+          <h1 className="h1s">{lp(lang, f.lesson.title)} {done(id) && <span className="tag ok">✓ {t('పూర్తి', 'done')}</span>}</h1>
+          <Resources lessonId={id} />
           <div className="row">
             {f.prev && <Link to={`/lesson/${f.prev.id}`} className="btn ghost">← {t('ముందు', 'Previous')}</Link>}
             {f.next && <Link to={`/lesson/${f.next.id}`} className="btn ghost">{t('తర్వాత', 'Next')} →</Link>}
           </div>
         </div>
         <ol className="lesson-list">{f.module.lessons.map((ls) => (
-          <li key={ls.id} aria-current={ls.id === id}><Link to={`/lesson/${ls.id}`}>{ls.freePreview ? '▶' : '🔒'} {lp(lang, ls.title)}</Link></li>
+          <li key={ls.id} aria-current={ls.id === id} className={done(ls.id) ? 'done' : undefined}><Link to={`/lesson/${ls.id}`}>{done(ls.id) ? '✓' : ls.freePreview ? '▶' : '🔒'} {lp(lang, ls.title)}</Link></li>
         ))}</ol>
       </div>
     </Page>
@@ -364,13 +399,16 @@ type Signup = { id: string; created_at: string; name: string; whatsapp: string; 
 type AdminUser = { id: string; created_at: string; last_login_at: string | null; email: string; name: string | null; whatsapp: string | null; google: boolean; courses: string[] };
 type Summary = { signups: number; users: number; enrolled: number; signups_7d: number };
 type AdminOrder = { id: string; created_at: string; paid_at: string | null; product_id: string; amount_paise: number; status: string; razorpay_order_id: string | null; razorpay_payment_id: string | null; email: string; name: string | null };
+type ContentRow = { id: string; title: string; moduleTitle: string; freePreview: boolean; video: { status: 'draft' | 'live'; version?: number; durationSec?: number | null; releaseAt?: string | null; legacy?: boolean } | null; resources: number; started: number; completed: number };
+const mins = (s?: number | null) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const COURSE_LABEL: Record<string, string> = { c1: 'Course', 'one-on-one': '1-on-1' };
 
 function Admin() {
   const { user, loading } = useAuth(); useTitle('Admin');
-  const [tab, setTab] = useState<'signups' | 'users' | 'orders'>('signups');
+  const [tab, setTab] = useState<'signups' | 'users' | 'orders' | 'content'>('signups');
+  const [content, setContent] = useState<ContentRow[]>([]); const [storage, setStorage] = useState(true);
   const [orders, setOrders] = useState<AdminOrder[]>([]); const [revenue, setRevenue] = useState({ paidCount: 0, paidPaise: 0 });
   const [sum, setSum] = useState<Summary | null>(null); const [signups, setSignups] = useState<Signup[]>([]); const [users, setUsers] = useState<AdminUser[]>([]);
   const [err, setErr] = useState(''); const [note, setNote] = useState(''); const [q, setQ] = useState('');
@@ -381,6 +419,7 @@ function Admin() {
       if (a.status === 403) { setErr('This account is not an admin.'); return; }
       if (a.status !== 200) { setErr('Could not load. Try again.'); return; }
       setSum(a.json as Summary); setSignups(b.json?.signups ?? []); setUsers(c.json?.users ?? []);
+      const e = await api<{ lessons: ContentRow[]; storage: boolean }>('/admin/content'); setContent(e.json?.lessons ?? []); setStorage(e.json?.storage ?? false);
       setOrders(d.json?.orders ?? []); setRevenue({ paidCount: d.json?.paidCount ?? 0, paidPaise: d.json?.paidPaise ?? 0 });
     } catch { setErr('Could not connect to the API (it may be waking up). Try again.'); }
   }, []);
@@ -390,6 +429,12 @@ function Admin() {
     setNote('');
     const r = await api<{ changed: boolean }>('/admin/access', { method: 'POST', body: { email, courseId, grant } });
     setNote(r.status === 200 ? `${grant ? 'Gave' : 'Removed'} ${COURSE_LABEL[courseId]} access: ${email}${r.json?.changed ? '' : ' (no change)'}` : (r.json?.error || 'Failed.'));
+    void load();
+  };
+  const setLesson = async (id: string, body: { status?: 'draft' | 'live'; releaseAt?: string | null }) => {
+    setNote('');
+    const r = await api<{ status: string }>(`/admin/content/${id}`, { method: 'POST', body });
+    setNote(r.status === 200 ? `${id}: ${body.status ? (body.status === 'live' ? 'published' : 'unpublished') : body.releaseAt ? `unlocks ${new Date(body.releaseAt).toLocaleDateString('en-IN')}` : 'unlock date cleared'}` : (r.json?.error || 'Failed.'));
     void load();
   };
   const grantForm = (e: FormEvent<HTMLFormElement>) => {
@@ -423,11 +468,28 @@ function Admin() {
           <button className="chip" aria-pressed={tab === 'signups'} onClick={() => setTab('signups')}>Waitlist ({signups.length})</button>
           <button className="chip" aria-pressed={tab === 'users'} onClick={() => setTab('users')}>Accounts ({users.length})</button>
           <button className="chip" aria-pressed={tab === 'orders'} onClick={() => setTab('orders')}>Orders ({orders.length})</button>
+          <button className="chip" aria-pressed={tab === 'content'} onClick={() => setTab('content')}>Content ({content.filter((c) => c.video?.status === 'live').length}/{content.length} live)</button>
           <input className="field adm-q" placeholder="Search name, number, email" value={q} onChange={(e) => setQ(e.target.value)} />
           {tab === 'signups' && <button className="btn ghost" onClick={csv}>Download CSV</button>}
         </div>
         <div className="adm-table">
-          {tab === 'orders' ? (
+          {tab === 'content' ? (
+            <>
+            {!storage && <p className="err" style={{ padding: '10px 12px' }}>Video storage (R2) isn't configured on the API yet — lessons can't play until the R2_* env vars are set.</p>}
+            <div style={{ padding: '10px 12px' }}><Attachments lessons={content.map((c) => ({ id: c.id, title: c.title, moduleTitle: c.moduleTitle }))} /></div>
+            <p className="muted small" style={{ padding: '10px 12px', margin: 0 }}>Encode a lesson on your PC (it arrives as a draft only you can watch) → check it on its lesson page → Publish. An unlock date keeps a published lesson locked for students until that day.</p>
+            <table><thead><tr><th>Lesson</th><th>Video</th><th>Unlocks</th><th></th><th>Files</th><th>Students</th></tr></thead>
+              <tbody>{content.filter((c) => hit(c.title, c.moduleTitle, c.id)).map((c) => (
+                <tr key={c.id}><td><Link to={`/lesson/${c.id}`}>{c.title}</Link><br /><small className="muted">{c.moduleTitle} · {c.id}{c.freePreview ? ' · free preview' : ''}</small></td>
+                  <td>{!c.video ? <small className="muted">not recorded</small> : <><span className={`chip ${c.video.status === 'live' ? 'on' : ''}`}>{c.video.status}</span> <small className="muted">{c.video.legacy ? 'legacy' : `v${c.video.version} ${mins(c.video.durationSec)}`}</small></>}</td>
+                  <td>{c.video && !c.video.legacy ? <input type="date" className="field date" defaultValue={c.video.releaseAt ? c.video.releaseAt.slice(0, 10) : ''} onChange={(e) => void setLesson(c.id, { releaseAt: e.currentTarget.value ? new Date(`${e.currentTarget.value}T06:00:00+05:30`).toISOString() : null })} /> : <small className="muted">—</small>}</td>
+                  <td>{c.video && !c.video.legacy && (c.video.status === 'live'
+                    ? <button className="chip" onClick={() => { if (confirm(`Unpublish ${c.id}? Students will see "coming soon".`)) void setLesson(c.id, { status: 'draft' }); }}>Unpublish</button>
+                    : <button className="chip on" onClick={() => void setLesson(c.id, { status: 'live' })}>Publish</button>)}</td>
+                  <td>{c.resources || ''}</td><td>{c.started ? `${c.completed}/${c.started} done` : ''}</td></tr>
+              ))}</tbody></table>
+            </>
+          ) : tab === 'orders' ? (
             <table><thead><tr><th>When</th><th>Buyer</th><th>Product</th><th>Amount</th><th>Status</th><th>Razorpay payment</th></tr></thead>
               <tbody>{orders.filter((o) => hit(o.email, o.name, o.product_id, o.status, o.razorpay_payment_id)).map((o) => (
                 <tr key={o.id}><td>{when(o.paid_at || o.created_at)}</td><td>{o.name || '—'}<br /><small className="muted">{o.email}</small></td><td>{o.product_id}</td><td>{rupees(o.amount_paise)}</td>
@@ -450,6 +512,82 @@ function Admin() {
         </div>
       </>)}
     </Page>
+  );
+}
+
+/* ---------- Downloads: every file for the course in one place ---------- */
+type DlFile = { id: string; title: string; size: number | null; url?: string; locked?: boolean };
+type DlGroup = { scope: string; title: string; moduleTitle?: string; files: DlFile[] };
+const sizeTxt = (n: number | null) => (n ? (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`) : '');
+function Downloads() {
+  const { t } = useLang(); const { user } = useAuth(); useTitle(t('డౌన్‌లోడ్‌లు', 'Downloads'));
+  const [d, setD] = useState<{ groups: DlGroup[]; enrolled: boolean } | null>(null); const [err, setErr] = useState(false);
+  useEffect(() => { let off = false; void api<{ groups: DlGroup[]; enrolled: boolean }>('/courses/c1/downloads').then((r) => { if (off) return; if (r.status === 200 && r.json) setD(r.json); else setErr(true); }).catch(() => !off && setErr(true)); return () => { off = true; }; }, [user]);
+  const course = courses[0];
+  return (
+    <Page><div className="narrow">
+      <p className="crumb"><Link to={`/course/${course.slug}`}>← {t('కోర్సు', 'Course')}</Link></p>
+      <h1 className="h1s">{t('కోర్సు ఫైళ్లు', 'Course downloads')}</h1>
+      <p className="muted">{t('ప్రాజెక్ట్ ఫైళ్లు, టెంప్లేట్లు, స్కిల్ ఫైళ్లు, PDFలు — అన్నీ ఒకే చోట. లింకులు కొద్దిసేపు మాత్రమే పనిచేస్తాయి; పేజీ రిఫ్రెష్ చేస్తే కొత్తవి వస్తాయి.', 'Project files, templates, skill files and PDFs, all in one place. Links work for a short while; refresh the page for fresh ones.')}</p>
+      {err ? <p className="err">{t('లోడ్ కాలేదు. మళ్లీ ప్రయత్నించండి.', 'Could not load. Please try again.')}</p> : !d ? <p className="muted">{t('లోడ్ అవుతోంది…', 'Loading…')}</p> : !d.groups.length ? (
+        <p className="panel muted">{t('ఇంకా ఫైళ్లు లేవు — లెసన్లతో పాటు వస్తాయి.', 'No files yet — they arrive with the lessons.')}</p>
+      ) : (<>
+        {!d.enrolled && <div className="status wait"><b>{t('ఈ ఫైళ్లు కోర్సులో చేరిన వారికి', 'These files are for enrolled students')}</b>{!user ? <Link to="/login?next=/downloads" className="btn primary">{t('సైన్ ఇన్', 'Sign in')}</Link> : <Link to={`/checkout/${course.slug}`} className="btn primary">{t('కోర్సులో చేరండి', 'Join the course')}</Link>}</div>}
+        {d.groups.map((g) => (
+          <div key={g.scope} className="dl-group">
+            <h3>{g.scope.startsWith('course:') ? t('మొత్తం కోర్సుకు', 'For the whole course') : g.title}{g.moduleTitle && <small className="muted"> · {g.moduleTitle}</small>}</h3>
+            <ul>{g.files.map((f) => (
+              <li key={f.id}>{f.url ? <a href={f.url} rel="noopener" download>📎 {f.title}</a> : <span className="muted">🔒 {f.title}</span>}<small className="muted">{sizeTxt(f.size)}</small></li>
+            ))}</ul>
+            {!g.scope.startsWith('course:') && <Link to={`/lesson/${g.scope}`} className="more small">{t('లెసన్‌కు వెళ్లండి →', 'Go to lesson →')}</Link>}
+          </div>
+        ))}
+      </>)}
+    </div></Page>
+  );
+}
+
+/* ---------- Admin: attachments (upload straight to the private bucket from the browser) ---------- */
+type AdminFile = { id: string; target: string; title: string; size: number | null; key: string };
+function Attachments({ lessons }: { lessons: { id: string; title: string; moduleTitle: string }[] }) {
+  const [files, setFiles] = useState<AdminFile[]>([]); const [target, setTarget] = useState('course:c1'); const [title, setTitle] = useState('');
+  const [pct, setPct] = useState<number | null>(null); const [note, setNote] = useState(''); const fileRef = useRef<HTMLInputElement>(null);
+  const load = useCallback(async () => { const r = await api<{ resources: AdminFile[] }>('/admin/resources'); if (r.status === 200) setFiles(r.json?.resources ?? []); }, []);
+  useEffect(() => { void load(); }, [load]);
+  const label = (scope: string) => (scope.startsWith('course:') ? 'Whole course' : lessons.find((l) => l.id === scope)?.title ?? scope);
+  const upload = async () => {
+    const f = fileRef.current?.files?.[0]; if (!f) { setNote('Choose a file first.'); return; }
+    setNote(''); setPct(0);
+    const u = await api<{ key: string; url: string }>('/admin/resources/upload-url', { method: 'POST', body: { target, fileName: f.name, size: f.size } });
+    if (u.status !== 200 || !u.json?.url) { setPct(null); setNote(u.json?.error || 'Could not start the upload.'); return; }
+    const ok = await new Promise<boolean>((res) => {
+      const x = new XMLHttpRequest(); x.open('PUT', u.json!.url);
+      x.upload.onprogress = (e) => { if (e.lengthComputable) setPct(Math.round((e.loaded / e.total) * 100)); };
+      x.onload = () => res(x.status >= 200 && x.status < 300); x.onerror = () => res(false); x.send(f);
+    });
+    if (!ok) { setPct(null); setNote('Upload failed (check the R2 CORS rule allows PUT from this site).'); return; }
+    const rec = await api('/admin/resources', { method: 'POST', body: { target, key: u.json.key, title: title || f.name } });
+    setPct(null); setNote(rec.status === 200 ? `Added “${title || f.name}” to ${label(target)}.` : (rec.json?.error || 'Saved the file but could not record it.'));
+    setTitle(''); if (fileRef.current) fileRef.current.value = ''; void load();
+  };
+  const remove = async (f: AdminFile) => { if (!confirm(`Delete “${f.title}”? Students lose access to it.`)) return; await api(`/admin/resources/${f.id}/delete`, { method: 'POST', body: {} }); void load(); };
+  return (
+    <div className="panel attach">
+      <b>Attachments</b><span className="muted small"> — project files, templates, skill files, PDFs. Up to 500 MB each. Programs (.exe, .bat, .sh …) aren’t allowed; zip them.</span>
+      <div className="row">
+        <select className="field" value={target} onChange={(e) => setTarget(e.target.value)}>
+          <option value="course:c1">Whole course</option>
+          {lessons.map((l) => <option key={l.id} value={l.id}>{l.moduleTitle} · {l.title}</option>)}
+        </select>
+        <input ref={fileRef} type="file" className="field" />
+        <input className="field" placeholder="Title shown to students (optional)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+        <button className="btn primary" disabled={pct !== null} onClick={() => void upload()}>{pct !== null ? `Uploading ${pct}%` : 'Upload'}</button>
+      </div>
+      {note && <p className="muted small">{note}</p>}
+      {files.length > 0 && <ul className="attach-list">{files.map((f) => (
+        <li key={f.id}><span>📎 {f.title} <small className="muted">· {label(f.target)} · {sizeTxt(f.size)}</small></span><button className="chip" onClick={() => void remove(f)}>Delete</button></li>
+      ))}</ul>}
+    </div>
   );
 }
 
@@ -487,6 +625,7 @@ export default function CourseApp() {
   else if (path === '/account') page = <Account />;
   else if (path === '/login') page = <Login />;
   else if (path === '/admin') page = <Admin />;
+  else if (path === '/downloads') page = <Downloads />;
   else page = <NotFoundApp />;
   useEffect(() => { if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [path]);
   // Wake the API as soon as a course page opens, so the first real click isn't the slow one.

@@ -57,7 +57,7 @@ export const Lens = ({ size = 28 }: { size?: number }) => (
 );
 
 /** Course app routes are client-rendered and code-split (src/app). Everything else is the static public site. */
-export const isAppPath = (p: string) => /^\/(courses|course|lesson|checkout|account|login|admin)(\/|$)/.test(p);
+export const isAppPath = (p: string) => /^\/(courses|course|lesson|checkout|account|login|admin|downloads)(\/|$)/.test(p);
 
 /**
  * Signed-in HINT for the header (first name only, in localStorage). Not security: the real check is the

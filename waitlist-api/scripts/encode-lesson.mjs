@@ -7,8 +7,9 @@
 //   1. Makes a fresh random 16-byte AES key and two streams (720p + 360p) of 6-second encrypted pieces with ffmpeg.
 //   2. Saves the key to the database table lesson_keys (never to R2, never to git).
 //   3. Uploads the pieces + playlists to the PRIVATE R2 bucket under lessons/<lesson>/v<N>/.
-//   4. Updates waitlist-api/lesson-videos.json → commit + push that file so the site knows the lesson has a video.
-// Re-running for the same lesson makes version N+1 (new key); the old files can be deleted from R2 later.
+//   4. Records the lesson in the database (lesson_media) as a DRAFT. Check it on the site as an admin, then publish it
+//      from /admin → Content. No commit, no deploy.
+// Re-running for the same lesson makes version N+1 (new key) and puts it back to draft; old R2 files can be deleted later.
 //
 // Reads waitlist-api/.env.local (git-ignored): DATABASE_URL, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET.
 // Test without database/upload:  --out <folder> --no-db --no-upload --print-key
@@ -44,11 +45,10 @@ const need = (names) => { const miss = names.filter((n) => !env[n]); if (miss.le
 if (!flag('--no-db')) need(['DATABASE_URL']);
 if (!flag('--no-upload')) need(['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']);
 
-// ---- version ----
-const videosFile = path.join(apiDir, 'lesson-videos.json');
-const videosDoc = JSON.parse(fs.readFileSync(videosFile, 'utf8'));
-const prev = videosDoc.videos[lessonId];
-const version = (prev && typeof prev === 'object' ? prev.v : 0) + 1;
+// ---- version: one more than the highest key version for this lesson (database), so every upload gets a fresh key ----
+let db = null;
+if (!flag('--no-db')) { db = new pg.Client({ connectionString: env.DATABASE_URL, ssl: { rejectUnauthorized: false } }); await db.connect(); }
+const version = db ? (await db.query('select coalesce(max(version), 0)::int + 1 as v from lesson_keys where lesson_id = $1', [lessonId])).rows[0].v : 1;
 const prefix = `lessons/${lessonId}/v${version}`;
 const out = path.resolve(opt('--out') || fs.mkdtempSync(path.join(os.tmpdir(), `lesson-${lessonId}-`)));
 fs.mkdirSync(out, { recursive: true });
@@ -63,6 +63,8 @@ const keyInfo = path.join(keyDir, 'keyinfo'); fs.writeFileSync(keyInfo, `key\n${
 // ---- encode ----
 const probe = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', input], { encoding: 'utf8' });
 const hasAudio = probe.stdout.trim().length > 0;
+const dur = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', input], { encoding: 'utf8' });
+const durationSec = Math.round(Number(dur.stdout.trim())) || null;
 const v = ['-c:v', 'libx264', '-preset', 'medium', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-sc_threshold', '0', '-force_key_frames', 'expr:gte(t,n_forced*6)'];
 const ff = ['-hide_banner', '-loglevel', 'error', '-stats', '-y', '-i', path.resolve(input),
   '-filter_complex', '[0:v]split=2[a][b];[a]scale=-2:720[v720];[b]scale=-2:360[v360]',
@@ -84,11 +86,8 @@ console.log(`→ ${files.length} files, ${(files.reduce((s, f) => s + fs.statSyn
 if (flag('--print-key')) console.log(`   (test key: ${key.toString('hex')})`);
 
 // ---- key → database ----
-if (!flag('--no-db')) {
-  const db = new pg.Client({ connectionString: env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
-  await db.connect();
+if (db) {
   await db.query('insert into lesson_keys (lesson_id, version, key) values ($1, $2, $3) on conflict (lesson_id, version) do update set key = excluded.key', [lessonId, version, key]);
-  await db.end();
   console.log('→ key saved to the database ✓');
 }
 
@@ -114,10 +113,13 @@ if (!flag('--no-upload')) {
   console.log('\n→ uploaded to R2 ✓');
 }
 
-// ---- lesson-videos.json ----
-if (!flag('--no-upload') && !flag('--no-db')) {
-  videosDoc.videos[lessonId] = { hls: prefix, v: version };
-  fs.writeFileSync(videosFile, JSON.stringify(videosDoc, null, 2) + '\n');
-  console.log(`→ lesson-videos.json updated. Commit + push it, and the lesson plays once Render redeploys.`);
+// ---- lesson_media: the lesson now has this video, as a DRAFT (only admins can watch it until published) ----
+if (db && !flag('--no-upload')) {
+  await db.query(
+    `insert into lesson_media (lesson_id, hls_prefix, version, duration_sec, status) values ($1, $2, $3, $4, 'draft')
+     on conflict (lesson_id) do update set hls_prefix = excluded.hls_prefix, version = excluded.version, duration_sec = excluded.duration_sec, status = 'draft', updated_at = now()`,
+    [lessonId, prefix, version, durationSec]);
+  console.log(`→ lesson ${lessonId} saved as DRAFT (${durationSec ?? '?'} s). Watch it on the site while signed in as admin, then publish it in /admin → Content.`);
 }
+if (db) await db.end();
 console.log('Done.');

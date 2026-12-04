@@ -30,11 +30,11 @@ Rules: never print or commit secrets. Secrets go only in Render → `bhoothaddam
 ## C. Lesson video (free tier, Cloudflare R2)
 1. Cloudflare → R2 → create bucket `bhoothaddam-lessons`, public access **off**.
 2. Bucket → Settings → CORS policy:
-   `[{"AllowedOrigins":["https://bhoothaddam.in","https://www.bhoothaddam.in"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["*"],"MaxAgeSeconds":86400}]`
+   `[{"AllowedOrigins":["https://bhoothaddam.in","https://www.bhoothaddam.in"],"AllowedMethods":["GET","HEAD","PUT"],"AllowedHeaders":["*"],"MaxAgeSeconds":86400}]`
 3. R2 → Manage API tokens → two tokens scoped to that bucket:
-   - **Object Read** → Render: `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
+   - **Object Read & Write** (this bucket only) → Render: `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` — write is needed for uploading attachments from /admin
    - **Object Read & Write** → owner's PC only, in `waitlist-api/.env.local` (git-ignored)
-4. Owner's PC: `node waitlist-api/scripts/encode-lesson.mjs m1-l1 "C:\path\lesson.mp4"` → commit + push `waitlist-api/lesson-videos.json` (via PR).
+4. Run `migrations/006_course_delivery.sql` once. Owner's PC: `node waitlist-api/scripts/encode-lesson.mjs m1-l1 "C:\path\lesson.mp4"` → it lands as a **draft** → watch it on `/lesson/m1-l1` as admin → **/admin → Content → Publish**. No commit or deploy needed.
 5. Check: `/lesson/m1-l1` plays for anyone (free preview); a paid lesson plays only for a user with access, with their email watermark.
 
 ## D. Go live (only when the owner says go)

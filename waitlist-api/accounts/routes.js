@@ -7,6 +7,8 @@ import { parseAdmins, handleAdminSummary, handleAdminSignups, handleAdminUsers, 
 import { loadCatalog, loadVideos, handleLessonStream, handleMaster, handleVariant, handleKey } from './lessons.js';
 import { createRateLimiter } from '../lib.js';
 import { createPayStore } from '../payments/store.js';
+import { createContentStore } from '../content/store.js';
+import { handleGetProgress, handleSaveProgress, handleResources, handleAdminContent, handleAdminSetContent, handleCourseDownloads, handleAdminUploadUrl, handleAdminRecordResource, handleAdminListResources, handleAdminDeleteResource } from '../content/handlers.js';
 import { createRazorpay } from '../payments/razorpay.js';
 import { loadPricing } from '../payments/pricing.js';
 import { handleCreateOrder, handleCancelOrder, handleWebhook, handleRestore, handleVerifyPayment } from '../payments/handlers.js';
@@ -37,7 +39,7 @@ export function sessionCookie(session, sameSite = process.env.COOKIE_SAMESITE ||
 /** Real dependencies for production. Tests pass their own in-memory ones. */
 export function createDeps({ pool, log }) {
   const deps = {
-    store: createStore(pool), pay: createPayStore(pool), razorpay: createRazorpay(), pricing: loadPricing(),
+    store: createStore(pool), pay: createPayStore(pool), content: createContentStore(pool), razorpay: createRazorpay(), pricing: loadPricing(),
     paymentsOpen: /^(1|true|yes|on)$/i.test(process.env.PAYMENTS_OPEN || ''), // server-side go-live switch (default OFF)
     mailer: createMailer(), google: createGoogleVerifier(), log,
     admins: parseAdmins(), video: createBunnyEmbed(), r2: createR2Video({ ttlSec: 3600 }), catalog: loadCatalog(), videos: loadVideos(),
@@ -46,6 +48,7 @@ export function createDeps({ pool, log }) {
       email: createRateLimiter({ max: 5, windowMs: 60 * 60 * 1000 }),     // per email: login codes
       restore: createRateLimiter({ max: 5, windowMs: 60 * 60 * 1000 }),   // per payment reference
       webhook: createRateLimiter({ max: 600, windowMs: 60 * 1000 }),      // generous: Razorpay retries
+      progress: createRateLimiter({ max: 400, windowMs: 15 * 60 * 1000 }), // player saves every ~15 s
     },
   };
   setInterval(() => Object.values(deps.limiters).forEach((l) => l.prune()), 10 * 60 * 1000).unref();
@@ -106,6 +109,16 @@ export function accountsRouter({ pool, allowed, log, deps: given }) {
   r.post('/verify-payment', async (req, res) => send(res, await handleVerifyPayment(ctx(req), deps)));
   r.post('/orders/:id/cancel', async (req, res) => send(res, await handleCancelOrder({ ...ctx(req), orderId: req.params.id }, deps)));
   r.post('/restore-access', async (req, res) => send(res, await handleRestore(ctx(req), deps)));
+  r.get('/progress', async (req, res) => send(res, await handleGetProgress({ ...ctx(req), courseId: String(req.query.course || 'c1') }, deps)));
+  r.post('/progress', async (req, res) => send(res, await handleSaveProgress(ctx(req), deps)));
+  r.get('/lessons/:id/resources', async (req, res) => send(res, await handleResources({ ...ctx(req), lessonId: req.params.id }, deps)));
+  r.get('/courses/:courseId/downloads', async (req, res) => send(res, await handleCourseDownloads({ ...ctx(req), courseId: req.params.courseId }, deps)));
+  r.post('/admin/resources/upload-url', async (req, res) => send(res, await handleAdminUploadUrl(ctx(req), deps)));
+  r.post('/admin/resources', async (req, res) => send(res, await handleAdminRecordResource(ctx(req), deps)));
+  r.get('/admin/resources', async (req, res) => send(res, await handleAdminListResources(ctx(req), deps)));
+  r.post('/admin/resources/:id/delete', async (req, res) => send(res, await handleAdminDeleteResource({ ...ctx(req), id: req.params.id }, deps)));
+  r.get('/admin/content', async (req, res) => send(res, await handleAdminContent(ctx(req), deps)));
+  r.post('/admin/content/:lessonId', async (req, res) => send(res, await handleAdminSetContent({ ...ctx(req), lessonId: req.params.lessonId }, deps)));
   r.get('/admin/summary', async (req, res) => send(res, await handleAdminSummary(ctx(req), deps)));
   r.get('/admin/signups', async (req, res) => send(res, await handleAdminSignups(ctx(req), deps)));
   r.get('/admin/users', async (req, res) => send(res, await handleAdminUsers(ctx(req), deps)));

@@ -98,6 +98,6 @@ test('Bunny embed token = hex SHA256(key + videoId + expires), short-lived', () 
 
 test('catalog matches the site course data (1 free preview lesson today)', () => {
   const c = loadCatalog(); assert.equal(c.size, 30);
-  assert.deepEqual(c.get('m1-l1'), { courseId: 'c1', freePreview: true });
+  assert.equal(c.get('m1-l1').courseId, 'c1'); assert.equal(c.get('m1-l1').freePreview, true); assert.equal(c.get('m1-l1').order, 0);
   assert.equal([...c.values()].filter((l) => l.freePreview).length, 1);
 });

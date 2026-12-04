@@ -16,7 +16,10 @@ function signingKey(secret, date, region, service) {
  * Presigned GET URL (query-string auth). `host` like "<account>.r2.cloudflarestorage.com" (or s3.amazonaws.com for the AWS test vector).
  * Path-style: /<bucket>/<key>, unless `virtualHost` (bucket already in host).
  */
-export function presignGet({ host, bucket, key, accessKeyId, secretAccessKey, region = 'auto', expiresSec = 3600, now = new Date(), virtualHost = false }) {
+/** Presigned URL for any method (GET to download, PUT to upload straight from a browser). */
+export function presign({ method = 'GET', ...o }) { return presignGet({ ...o, method }); }
+
+export function presignGet({ host, bucket, key, accessKeyId, secretAccessKey, region = 'auto', expiresSec = 3600, now = new Date(), virtualHost = false, method = 'GET' }) {
   const t = amzDate(now); const date = t.slice(0, 8);
   const scope = `${date}/${region}/s3/aws4_request`;
   const path = virtualHost ? `/${enc(key, true)}` : `/${enc(bucket)}/${enc(key, true)}`;
@@ -25,7 +28,7 @@ export function presignGet({ host, bucket, key, accessKeyId, secretAccessKey, re
     'X-Amz-Expires': String(expiresSec), 'X-Amz-SignedHeaders': 'host',
   };
   const qs = Object.keys(q).sort().map((k) => `${enc(k)}=${enc(q[k])}`).join('&');
-  const canonical = ['GET', path, qs, `host:${host}\n`, 'host', 'UNSIGNED-PAYLOAD'].join('\n');
+  const canonical = [method, path, qs, `host:${host}\n`, 'host', 'UNSIGNED-PAYLOAD'].join('\n');
   const toSign = ['AWS4-HMAC-SHA256', t, scope, sha256hex(canonical)].join('\n');
   const sig = crypto.createHmac('sha256', signingKey(secretAccessKey, date, region, 's3')).update(toSign).digest('hex');
   return `https://${host}${path}?${qs}&X-Amz-Signature=${sig}`;

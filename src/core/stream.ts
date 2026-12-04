@@ -3,7 +3,8 @@
 import { auth, api, markSessionExpired } from './auth';
 
 export type StreamResult =
-  | { status: 'ready'; kind: 'embed' | 'hls'; url: string; expiresAt: number } // short-lived signed URL
+  | { status: 'ready'; kind: 'embed' | 'hls'; url: string; expiresAt: number; durationSec?: number | null; draft?: boolean } // short-lived signed URL
+  | { status: 'scheduled'; releaseAt: string } // published, unlocks on this date
   | { status: 'locked' | 'needs_signin' | 'coming' | 'error' };
 
 /**
@@ -17,7 +18,8 @@ export async function getLessonStream(lessonId: string): Promise<StreamResult> {
     const j = r.json as (StreamResult & { ok?: boolean }) | null;
     if (r.status !== 200 || !j) return { status: 'error' };
     if (j.status === 'needs_signin' && auth.getUser()) markSessionExpired(); // we thought they were signed in: the session ended
-    if (j.status === 'ready') { (j.kind === 'embed' ? assertEmbedUrl : assertStreamUrl)(j.url); return { status: 'ready', kind: j.kind, url: j.url, expiresAt: j.expiresAt }; }
+    if (j.status === 'ready') { (j.kind === 'embed' ? assertEmbedUrl : assertStreamUrl)(j.url); return { status: 'ready', kind: j.kind, url: j.url, expiresAt: j.expiresAt, durationSec: j.durationSec, draft: j.draft }; }
+    if (j.status === 'scheduled') return { status: 'scheduled', releaseAt: j.releaseAt };
     return { status: j.status };
   } catch { return { status: 'error' }; }
 }

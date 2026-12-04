@@ -2,7 +2,7 @@
 // and the matching endpoint answers 503 "not available yet" instead of crashing the whole service.
 import crypto from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
-import { presignGet, s3Request } from './s3.js';
+import { presignGet, presign, s3Request } from './s3.js';
 
 /** Sends login codes through Resend (resend.com). Env: RESEND_API_KEY, MAIL_FROM (e.g. "Bhoothaddam <login@bhoothaddam.in>"). */
 export function createMailer({ apiKey = process.env.RESEND_API_KEY, from = process.env.MAIL_FROM, fetchImpl = fetch } = {}) {
@@ -62,6 +62,10 @@ export function createR2Video({ accountId = process.env.R2_ACCOUNT_ID, accessKey
     ready: !!(accountId && accessKeyId && secretAccessKey && bucket),
     ttlSec,
     presign: (key) => presignGet({ ...creds, key, expiresSec: ttlSec }),
+    /** Browser upload link (admin attachments). Needs an R2 token WITH write access on the API. */
+    presignPut: (key, expiresSec = 900) => presign({ ...creds, key, method: 'PUT', expiresSec }),
+    async remove(key) { const r = await s3Request({ ...creds, method: 'DELETE', key, fetchImpl }); if (!r.ok && r.status !== 404) throw new Error(`R2 DELETE → HTTP ${r.status}`); },
+    async exists(key) { const r = await s3Request({ ...creds, method: 'HEAD', key, fetchImpl }); return r.ok ? Number(r.headers.get('content-length')) || 0 : null; },
     async getText(key) {
       const hit = cache.get(key); if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.text;
       const r = await s3Request({ ...creds, method: 'GET', key, fetchImpl });
