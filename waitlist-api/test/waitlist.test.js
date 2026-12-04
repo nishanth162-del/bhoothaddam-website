@@ -57,7 +57,7 @@ test('rate limit: 5 per IP per hour, sliding window, per IP', async () => {
 
 test('list signups: token-gated, newest first', async () => {
   const rows = [
-    { id: 'u2', created_at: '2026-11-29T10:00:00Z', name: 'Nishanth', whatsapp: '+918951161202', product: 'course' },
+    { id: 'u2', created_at: '2026-11-29T10:00:00Z', name: 'Test Two', whatsapp: '+919000000002', product: 'course' },
     { id: 'u1', created_at: '2026-11-29T09:00:00Z', name: 'ZZ Test', whatsapp: '+919999900001', product: 'course' },
   ];
   const pool = { async query(sql) { assert.match(sql, /from waitlist_signups/i); assert.match(sql, /order by created_at desc/i); return { rows }; } };

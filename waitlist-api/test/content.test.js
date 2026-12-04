@@ -147,6 +147,7 @@ test('downloads page: enrolled → every link; not enrolled → locked (free-pre
   const s = await setup(); t.after(s.close);
   await s.content.addResource({ lessonId: 'course:c1', title: 'Skills pack', r2Key: 'resources/course-c1/skills.zip', sizeBytes: 10 });
   await s.content.addResource({ lessonId: 'm1-l1', title: 'Preview notes', r2Key: 'resources/m1-l1/notes.pdf', sizeBytes: 10 });
+  for (const id of ['m1-l1', 'm1-l2']) assert.equal((await s.call('boss', 'POST', `/admin/content/${id}`, { status: 'live' })).status, 200, `publish ${id}`);
   const stu = (await s.call('stu', 'GET', '/courses/c1/downloads')).json;
   assert.equal(stu.enrolled, true);
   assert.equal(stu.groups[0].scope, 'course:c1', 'course files first');
@@ -158,4 +159,26 @@ test('downloads page: enrolled → every link; not enrolled → locked (free-pre
   assert.equal(byScope['m1-l2'].locked, true);
   assert.match(byScope['m1-l1'].url, /notes\.pdf/, 'free preview files are open');
   assert.equal((await s.call('anon', 'GET', '/courses/zz/downloads')).status, 404);
+});
+
+test('published list: only live lessons (with unlock date), drafts hidden; unknown course 404', async (t) => {
+  const s = await setup(); t.after(s.close);
+  assert.deepEqual((await s.call('anon', 'GET', '/courses/c1/published')).json.lessons, {}, 'drafts are not listed');
+  const when = new Date(Date.now() + 86400e3).toISOString();
+  await s.call('boss', 'POST', '/admin/content/m1-l1', { status: 'live', releaseAt: when });
+  const p = (await s.call('anon', 'GET', '/courses/c1/published')).json.lessons;
+  assert.deepEqual(Object.keys(p), ['m1-l1']); assert.equal(new Date(p['m1-l1'].releaseAt).toISOString(), when);
+  assert.equal((await s.call('anon', 'GET', '/courses/zz/published')).status, 404);
+});
+
+test('downloads: files of unpublished or not-yet-unlocked lessons are hidden from students (admins still see them)', async (t) => {
+  const s = await setup(); t.after(s.close);
+  // m1-l2 has a file (from setup) but is still a draft
+  const before = (await s.call('stu', 'GET', '/courses/c1/downloads')).json;
+  assert.ok(!before.groups.some((g) => g.scope === 'm1-l2'), 'draft lesson files hidden from an enrolled student');
+  assert.ok((await s.call('boss', 'GET', '/courses/c1/downloads')).json.groups.some((g) => g.scope === 'm1-l2'), 'admin sees them');
+  await s.call('boss', 'POST', '/admin/content/m1-l2', { status: 'live', releaseAt: new Date(Date.now() + 86400e3).toISOString() });
+  assert.ok(!(await s.call('stu', 'GET', '/courses/c1/downloads')).json.groups.some((g) => g.scope === 'm1-l2'), 'scheduled lesson files hidden');
+  await s.call('boss', 'POST', '/admin/content/m1-l2', { releaseAt: null });
+  assert.ok((await s.call('stu', 'GET', '/courses/c1/downloads')).json.groups.some((g) => g.scope === 'm1-l2'), 'published + unlocked → visible');
 });

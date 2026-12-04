@@ -3,7 +3,7 @@
 // never decides enrollment: after paying it polls GET /api/enrollment/:courseId until the server says so.
 import { useCallback, useEffect, useState } from 'react';
 import { site } from '../lib';
-import { auth, api } from './auth';
+import { auth, api, getConfig } from './auth';
 
 export type EnrollmentState = 'not_enrolled' | 'waitlisted' | 'payment_pending' | 'payment_failed' | 'enrolled';
 export type EnrollInput = { productId: string; name: string; whatsapp: string };
@@ -56,8 +56,6 @@ function createWaitlistMock(): EnrollmentProvider {
         const body = `Waitlist: ${productId}\nName: ${name}\nWhatsApp: ${whatsapp}`;
         location.href = `mailto:${site.email}?subject=${encodeURIComponent('Waitlist: ' + productId)}&body=${encodeURIComponent(body)}`; via = 'email';
       }
-      const u = auth.getUser(); // signed in without a number yet → save it on the account, so the signup links to it
-      if (auth.live && u && !u.whatsapp) void auth.updateProfile({ whatsapp });
       // Tag how the browser joined: 'anon' may outlive a visit (no account to sign out of); 'account' is
       // owned by the server and cleared on sign-out. Older builds wrote '1', treated as 'account'.
       try { localStorage.setItem(WL(productId === 'course' || productId === 'bundle' ? 'c1' : productId), auth.getUser() ? 'account' : 'anon'); } catch { /* ignore */ }
@@ -81,7 +79,13 @@ export const setPreviewState = (courseId: string, s: EnrollmentState | null) => 
 
 export function useEnrollment(courseId: string) {
   const [state, setState] = useState<EnrollmentState>('not_enrolled');
-  const refresh = useCallback(() => { if (courseId) void enrollment.confirm(courseId).then(setState); }, [courseId]);
+  // `loaded` = we know the real answer (sign-in check finished + server asked). Until then show "Checking…",
+  // never a wrong "Join the waitlist" to someone who already bought.
+  const [loaded, setLoaded] = useState(false);
+  const refresh = useCallback(() => {
+    if (!courseId) return;
+    void enrollment.confirm(courseId).then((s) => { setState(s); if (!auth.isLoading()) setLoaded(true); });
+  }, [courseId]);
   useEffect(() => {
     refresh(); addEventListener('bh-enroll', refresh);
     // Another tab signed out (its sign-out clears the waitlist markers) → re-ask here too, so this tab
@@ -90,7 +94,7 @@ export function useEnrollment(courseId: string) {
     addEventListener('storage', onStorage);
     return () => { removeEventListener('bh-enroll', refresh); removeEventListener('storage', onStorage); };
   }, [refresh]);
-  return { state, refresh };
+  return { state, refresh, loaded };
 }
 
 /* ---------- Payments (Razorpay checkout) — only used when site.json → paymentsOpen is true ---------- */
@@ -154,4 +158,19 @@ export async function awaitSettled(courseId: string, onState: (s: EnrollmentStat
   }
   window.dispatchEvent(new Event('bh-enroll'));
   return s;
+}
+
+/**
+ * Payments are open only when BOTH switches are on: site.json → paymentsOpen AND the server (Render PAYMENTS_OPEN
+ * + Razorpay keys present). null while asking. So a "Pay now" button only ever appears when paying really works.
+ */
+export function usePaymentsOpen(): boolean | null {
+  const [open, setOpen] = useState<boolean | null>(PAYMENTS_OPEN ? null : false);
+  useEffect(() => {
+    if (!PAYMENTS_OPEN) return;
+    let off = false;
+    void getConfig().then((c) => { if (!off) setOpen(!!c.paymentsOpen); }).catch(() => { if (!off) setOpen(false); });
+    return () => { off = true; };
+  }, []);
+  return open;
 }

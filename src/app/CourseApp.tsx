@@ -1,8 +1,9 @@
 import './app.css';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useLang, usePath, site, Lens, go } from '../lib';
+import { Link, useLang, usePath, site, Lens, go, useStats } from '../lib';
 import { useAuth, previewEnabled, api, getConfig, sessionWasExpired, isWaking, type AuthError } from '../core/auth';
-import { enrollment, useEnrollment, setPreviewState, startPayment, awaitSettled, PAYMENTS_OPEN, type EnrollmentState } from '../core/enrollment';
+import { enrollment, useEnrollment, setPreviewState, startPayment, awaitSettled, usePaymentsOpen, type EnrollmentState } from '../core/enrollment';
+import { usePublished, lessonAvailability } from '../core/published';
 import { courses, products, getCourse, getProduct, findLesson, money, priceOf, bundleRange, lp, stateKeyFor, type Product } from '../core/courses';
 import LessonPlayer from './LessonPlayer';
 import { useProgress } from '../core/progress';
@@ -13,13 +14,26 @@ function useTitle(s: string) { useEffect(() => { document.title = `${s} — Bhoo
 const Page = ({ children }: { children: ReactNode }) => <section className="capp"><div className="wrap">{children}</div></section>;
 
 /** The honesty rule: no guarantees, no income/follower promises, no fake testimonials. Only verified numbers. */
+/** "Videos go live on 7 December" until that day (site.json → courseLaunch). Hidden afterwards. */
+function LaunchNote({ enrolled = false }: { enrolled?: boolean }) {
+  const { t, lang } = useLang(); const payOpen = usePaymentsOpen();
+  const day = (site as { courseLaunch?: string }).courseLaunch; if (!day) return null;
+  const at = new Date(`${day}T06:00:00+05:30`); if (Date.now() >= +at) return null;
+  const d = at.toLocaleDateString(lang === 'te' ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'long' });
+  return <p className="launch-note">🎬 {enrolled
+    ? t(`మీ వీడియోలు ${d} న తెరుచుకుంటాయి.`, `Your videos unlock on ${d}.`)
+    : payOpen
+    ? t(`వీడియోలు ${d} నుంచి లైవ్. ఇప్పుడే చేరితే ఆ రోజు నుంచి అన్నీ మీకు అందుబాటులో ఉంటాయి.`, `Videos go live on ${d}. Join now and everything unlocks for you that day.`)
+    : t(`వీడియోలు ${d} నుంచి లైవ్.`, `Videos go live on ${d}.`)}</p>;
+}
+
 function Honesty() {
-  const { t } = useLang();
+  const { t } = useLang(); const live = useStats();
   return (
     <aside className="honest">
       <b className="hand">{t('నిజం చెప్పాలంటే', 'straight talk')}</b>
-      <p>{t(`ఫాలోవర్లు, వ్యూస్, ఆదాయం వస్తాయని గ్యారంటీ ఇవ్వలేను — ఎవరూ ఇవ్వలేరు. నాకు ఏది పనిచేసిందో నిజమైన సంఖ్యలతో చూపిస్తా: ${fmt(site.stats.instagramFollowers)} Instagram ఫాలోవర్లు, ${totalViews()} మొత్తం వ్యూస్.`,
-        `I can't guarantee you'll get followers, views or income — nobody honestly can. What I can do is show exactly what worked for me, with real numbers: ${fmt(site.stats.instagramFollowers)} Instagram followers and ${totalViews()} total views.`)}</p>
+      <p>{t(`ఫాలోవర్లు, వ్యూస్, ఆదాయం వస్తాయని గ్యారంటీ ఇవ్వలేను — ఎవరూ ఇవ్వలేరు. నాకు ఏది పనిచేసిందో నిజమైన సంఖ్యలతో చూపిస్తా: ${fmt(live.instagramFollowers)} Instagram ఫాలోవర్లు, ${totalViews()} మొత్తం వ్యూస్.`,
+        `I can't guarantee you'll get followers, views or income — nobody honestly can. What I can do is show exactly what worked for me, with real numbers: ${fmt(live.instagramFollowers)} Instagram followers and ${totalViews()} total views.`)}</p>
     </aside>
   );
 }
@@ -54,12 +68,23 @@ function Courses() {
 
 /* ---------- Course detail ---------- */
 function CourseDetail({ slug }: { slug: string }) {
-  const { t, l, lang } = useLang(); const c = getCourse(slug); const { state } = useEnrollment(c?.id ?? '');
+  const { t, l, lang } = useLang(); const c = getCourse(slug); const { state, loaded } = useEnrollment(c?.id ?? ''); const published = usePublished(c?.id ?? 'c1');
   useTitle(c ? l(c.title) : t('కోర్సు', 'Course'));
   if (!c) return <NotFoundApp />;
   const prod = getProduct(slug)!; const first = c.modules[0].lessons[0];
   const progress = useProgress(c.id); const enrolled = state === 'enrolled';
-  const icon = (id: string, free: boolean) => (progress?.lessons[id]?.completed ? '✓' : free || enrolled ? '▶' : '🔒');
+  const icon = (id: string, free: boolean) => {
+    if (progress?.lessons[id]?.completed) return '✓';
+    const av = lessonAvailability(published, id);
+    if (av !== 'live') return '🕒';
+    return free || enrolled ? '▶' : '🔒';
+  };
+  const availNote = (id: string) => {
+    const av = lessonAvailability(published, id);
+    if (av === 'coming') return t(' · త్వరలో', ' · coming soon');
+    if (av === 'scheduled') return ` · ${t('తెరుచుకునే తేదీ', 'unlocks')} ${new Date(published![id].releaseAt!).toLocaleDateString(lang === 'te' ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'short' })}`;
+    return '';
+  };
   return (
     <Page>
       <p className="crumb"><Link to="/courses">← {t('కోర్సులు', 'Courses')}</Link></p>
@@ -74,16 +99,17 @@ function CourseDetail({ slug }: { slug: string }) {
               <summary><i>{i + 1}</i><b>{lp(lang, m.title)}</b><span className="muted">{m.lessons.length} {m.lessons.length === 1 ? t('ఎపిసోడ్', 'episode') : t('ఎపిసోడ్లు', 'episodes')}</span></summary>
               <ul>{m.lessons.map((ls) => (
                 <li key={ls.id} className={progress?.lessons[ls.id]?.completed ? 'done' : undefined}><Link to={`/lesson/${ls.id}`}><span>{icon(ls.id, ls.freePreview)}</span> {lp(lang, ls.title)}
-                  {ls.freePreview && <em className="hand"> {t('ఫ్రీ ప్రివ్యూ', 'free preview')}</em>}<small className="muted"> · ~{ls.durationMin} {t('నిమి', 'min')}</small></Link></li>
+                  {ls.freePreview && <em className="hand"> {t('ఫ్రీ ప్రివ్యూ', 'free preview')}</em>}<small className="muted"> · ~{ls.durationMin} {t('నిమి', 'min')}{availNote(ls.id)}</small></Link></li>
               ))}</ul>
             </details>
           ))}
         </div>
         <aside className="buy">
+          <LaunchNote enrolled={state === 'enrolled'} />
           <PriceLine p={prod} />
-          <StatusPanel state={state} product={prod} />
+          <StatusPanel state={state} product={prod} loaded={loaded} />
           <p className="muted small">{t('బండిల్ (కోర్సు + ఒక 1-on-1):', 'Bundle (course + one 1-on-1):')} {t('నుండి', 'from')} {money(site.pricing.bundle)} · {t('20% తగ్గింపు', '20% off')} · <Link to="/checkout/bundle">{t('వివరాలు', 'details')}</Link></p>
-          <Link to={`/lesson/${first.id}`} className="btn ghost">{t('ఫ్రీ ప్రివ్యూ చూడండి', 'See the free preview')}</Link>
+          {lessonAvailability(published, first.id) === 'live' && first.freePreview && <Link to={`/lesson/${first.id}`} className="btn ghost">{t('ఫ్రీ ప్రివ్యూ చూడండి', 'See the free preview')}</Link>}
         </aside>
       </div>
     </Page>
@@ -93,27 +119,31 @@ function CourseDetail({ slug }: { slug: string }) {
 /* ---------- Enrollment states (must match ENROLLMENT-CONTRACT.md exactly) ---------- */
 /** Enrolled: progress bar + "Continue" to where they left off (first lesson if they haven't started). */
 function EnrolledPanel() {
-  const { t, lang } = useLang(); const p = useProgress('c1');
+  const { t, lang } = useLang(); const p = useProgress('c1'); const published = usePublished('c1');
+  const anyLive = !!published && courses[0].modules.some((m) => m.lessons.some((l) => lessonAvailability(published, l.id) === 'live'));
   const next = p?.next ? findLesson(p.next) : undefined;
   const started = !!p && (p.completed > 0 || Object.keys(p.lessons).length > 0);
   return (
     <div className="status ok"><b>{t('మీరు కోర్సులో ఉన్నారు ✓', 'You’re in ✓')}</b>
       {p && p.total > 0 && <div className="prog" aria-label={`${p.completed} / ${p.total}`}><i style={{ width: `${Math.round((p.completed / p.total) * 100)}%` }} /><small className="muted">{p.completed}/{p.total} {t('లెసన్లు పూర్తి', 'lessons done')}</small></div>}
       <Link to="/downloads" className="more small">📎 {t('కోర్సు ఫైళ్లు', 'Course downloads')} →</Link>
-      <Link to={`/lesson/${next?.lesson.id ?? courses[0].modules[0].lessons[0].id}`} className="btn primary">{started && next ? `${t('కొనసాగించండి', 'Continue')}: ${lp(lang, next.lesson.title)}` : t('లెసన్ 1 మొదలుపెట్టండి', 'Start lesson 1')}</Link>
+{anyLive ?       <Link to={`/lesson/${next?.lesson.id ?? courses[0].modules[0].lessons[0].id}`} className="btn primary">{started && next ? `${t('కొనసాగించండి', 'Continue')}: ${lp(lang, next.lesson.title)}` : t('లెసన్ 1 మొదలుపెట్టండి', 'Start lesson 1')}</Link> : <p className="muted">{t('మీ లెసన్లు విడుదల రోజున ఇక్కడే తెరుచుకుంటాయి. మేం మీకు ఇమెయిల్ చేస్తాం.', 'Your lessons unlock right here on release day. We’ll email you.')}</p>}
     </div>
   );
 }
 
-function StatusPanel({ state, product }: { state: EnrollmentState; product: Product }) {
+function StatusPanel({ state, product, loaded = true }: { state: EnrollmentState; product: Product; loaded?: boolean }) {
   const { t } = useLang(); const key = stateKeyFor(product);
   const [msg, setMsg] = useState('');
   const recheck = async () => { const s = await enrollment.confirm(key); setMsg(s === 'enrolled' ? '' : t('ఇంకా నిర్ధారణ కాలేదు. కొద్ది సేపటి తర్వాత మళ్లీ చూడండి.', 'Not confirmed yet. Please check again in a moment.')); window.dispatchEvent(new Event('bh-enroll')); };
+  const payOpen = usePaymentsOpen(); const { user } = useAuth();
+  if (!loaded || payOpen === null) return <div className="status wait"><b>{t('చూస్తున్నాం…', 'Checking…')}</b></div>;
+  if (state === 'enrolled' && product.kind === 'session') return <div className="status ok"><b>{t('మీ 1-on-1 బుక్ అయింది ✓', 'Your 1-on-1 is booked ✓')}</b><p className="muted">{t(`సమయం ఫిక్స్ చేయడానికి 24 గంటల్లో ${user?.email ?? 'మీ ఇమెయిల్'} కి మెయిల్ చేస్తాం.`, `We’ll email ${user?.email ?? 'you'} within 24 hours to pick a time.`)}</p></div>;
   if (state === 'enrolled') return <EnrolledPanel />;
   if (state === 'waitlisted') return <div className="status ok"><b>{t('వెయిట్‌లిస్ట్‌లో ఉన్నారు ✓', 'You’re on the waitlist ✓')}</b><p className="muted">{t('తెరిచినప్పుడు WhatsApp చేస్తా.', 'I’ll WhatsApp you when it opens.')}</p></div>;
   if (state === 'payment_pending') return <div className="status wait"><b>{t('మీ పేమెంట్ నిర్ధారణ అవుతోంది…', 'Confirming your payment…')}</b><p className="muted">{t('మళ్లీ చెల్లించకండి. దీనికి ఒక నిమిషం పట్టవచ్చు.', 'Please don’t pay again. This can take a minute.')}</p><button className="btn ghost" onClick={recheck}>{t('మళ్లీ చెక్ చేయండి', 'Check again')}</button>{msg && <p className="muted small">{msg}</p>}</div>;
   if (state === 'payment_failed') return <div className="status bad"><b>{t('పేమెంట్ పూర్తి కాలేదు', 'Payment didn’t complete')}</b><p className="muted">{t('ఏదీ అన్‌లాక్ కాలేదు. డబ్బులు కట్ అయితే “యాక్సెస్ రీస్టోర్” వాడండి.', 'Nothing was unlocked. If money left your account, use “Restore access”.')}</p><Link to="/account#restore" className="btn ghost">{t('యాక్సెస్ రీస్టోర్', 'Restore access')}</Link></div>;
-  return <Link to={`/checkout/${product.slug}`} className="btn primary big">{PAYMENTS_OPEN ? t('ఇప్పుడే చేరండి', 'Enroll now') : t('వెయిట్‌లిస్ట్‌లో చేరండి', 'Join the waitlist')}</Link>;
+  return <Link to={`/checkout/${product.slug}`} className="btn primary big">{payOpen ? t('ఇప్పుడే చేరండి', 'Enroll now') : t('వెయిట్‌లిస్ట్‌లో చేరండి', 'Join the waitlist')}</Link>;
 }
 
 /** Payments open: pay through Razorpay, then poll the server until it confirms. The redirect proves nothing. */
@@ -133,14 +163,15 @@ function PayPanel({ product, state }: { product: Product; state: EnrollmentState
     setErr(r.reason === 'already' ? t('ఇది మీ దగ్గర ఇప్పటికే ఉంది.', 'You already have this.') : r.reason === 'unavailable' ? t('పేమెంట్లు ఇంకా తెరవలేదు.', 'Payments aren’t open yet.') : t('పేమెంట్ మొదలవలేదు. మళ్లీ ప్రయత్నించండి.', 'Could not start the payment. Please try again.'));
   };
   return (<div className="form nbf"><button className="btn primary big" disabled={busy} onClick={() => void pay()}>{busy ? t('ఆగండి…', 'Please wait…') : t('ఇప్పుడే చెల్లించండి', 'Pay now')}</button>
-    <p className="muted small">{t('UPI, కార్డులు — Razorpay ద్వారా సురక్షితంగా.', 'UPI and cards, securely through Razorpay.')}</p>{err && <p className="err">{err}</p>}</div>);
+    <p className="muted small">{t('UPI, కార్డులు — Razorpay ద్వారా సురక్షితంగా.', 'UPI and cards, securely through Razorpay.')} <b>{t('ఒక్కసారి కొంటే జీవితాంతం మీదే · రీఫండ్ ఉండదు.', 'Lifetime access · all sales final.')}</b> <Link to="/refunds">{t('రీఫండ్ పాలసీ', 'Refund policy')}</Link> · <Link to="/terms">{t('నిబంధనలు', 'Terms')}</Link></p>{err && <p className="err">{err}</p>}</div>);
 }
 
 /* ---------- Checkout (waitlist only — no payment of any kind) ---------- */
 function Checkout({ slug }: { slug: string }) {
-  const { t, l } = useLang(); const p = getProduct(slug); const { state } = useEnrollment(p ? stateKeyFor(p) : '');
+  const { t, l } = useLang(); const p = getProduct(slug); const { state, loaded } = useEnrollment(p ? stateKeyFor(p) : '');
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [via, setVia] = useState('');
-  useTitle(PAYMENTS_OPEN ? t('చెక్అవుట్', 'Checkout') : t('వెయిట్‌లిస్ట్', 'Waitlist'));
+  const payOpen = usePaymentsOpen();
+  useTitle(payOpen ? t('చెక్అవుట్', 'Checkout') : t('వెయిట్‌లిస్ట్', 'Waitlist'));
   if (!p) return <NotFoundApp />;
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const fd = new FormData(e.currentTarget); if (fd.get('_gotcha')) return;
@@ -153,8 +184,8 @@ function Checkout({ slug }: { slug: string }) {
   return (
     <Page><div className="narrow">
       <p className="crumb"><Link to="/courses">← {t('కోర్సులు', 'Courses')}</Link></p>
-      <h1 className="h1s">{l(p.title)}</h1><PriceLine p={p} />
-      {PAYMENTS_OPEN ? <>{['enrolled', 'payment_pending', 'payment_failed'].includes(state) && <StatusPanel state={state} product={p} />}<PayPanel product={p} state={state} /></> : <>
+      <h1 className="h1s">{l(p.title)}</h1>{p.kind !== 'session' && <LaunchNote enrolled={state === 'enrolled'} />}<PriceLine p={p} />
+      {!loaded || payOpen === null ? <StatusPanel state={state} product={p} loaded={false} /> : state === 'enrolled' ? <StatusPanel state={state} product={p} /> : payOpen ? <>{['payment_pending', 'payment_failed'].includes(state) && <StatusPanel state={state} product={p} />}<PayPanel product={p} state={state} /></> : <>
       <div className="coming"><b className="hand">{t('త్వరలో', 'coming soon')}</b><p className="muted">{t('పేమెంట్లు ఇంకా తెరవలేదు. పేరు, WhatsApp నంబర్ ఇవ్వండి — తెరిచిన వెంటనే చెబుతా. ఇప్పుడు డబ్బులు తీసుకోను.', 'Payments aren’t open yet. Leave your name and WhatsApp number and I’ll message you when they are. I’m not taking any money now.')}</p></div>
       {state !== 'not_enrolled' && <StatusPanel state={state} product={p} />}
       {via === 'email' && <p className="muted">{t('మీ ఇమెయిల్ యాప్ తెరుచుకుంది — పంపితే జాబితాలో చేరతారు.', 'Your email app opened — send that email to be added.')}</p>}
@@ -181,7 +212,7 @@ function Resources({ lessonId }: { lessonId: string }) {
   useEffect(() => { let off = false; void api<{ resources: { id: string; title: string; size: number | null; url: string }[]; locked?: boolean; count?: number }>(`/lessons/${lessonId}/resources`).then((x) => { if (!off && x.status === 200 && x.json) setR(x.json); }).catch(() => {}); return () => { off = true; }; }, [lessonId, user]);
   if (!r || (!r.resources.length && !r.locked)) return null;
   if (r.locked) return r.count ? <p className="muted small">📎 {t(`ఈ లెసన్‌కు ${r.count} ఫైళ్లు ఉన్నాయి — కోర్సులో చేరిన వారికి.`, `${r.count} file(s) come with this lesson, for enrolled students.`)}</p> : null;
-  const mb = (n: number | null) => (n ? ` · ${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB` : '');
+  const mb = (n: number | null) => (n ? ` · ${sizeTxt(n)}` : ''); // KB for small files, MB/GB for big ones
   return (
     <div className="resources"><h3>{t('ఈ లెసన్ ఫైళ్లు', 'Files for this lesson')}</h3>
       <ul>{r.resources.map((f) => <li key={f.id}><a href={f.url} rel="noopener" download>📎 {f.title}</a><small className="muted">{mb(f.size)}</small></li>)}</ul>
@@ -237,8 +268,8 @@ function GoogleButton({ onCredential }: { onCredential: (c: string) => void }) {
 function SignInLive() {
   const { t } = useLang(); const { startEmail, verifyEmail, signInWithGoogle } = useAuth();
   // Email code is the backup to Google. It shows by itself once the server has an email sender (RESEND_API_KEY + MAIL_FROM).
-  const [emailOn, setEmailOn] = useState(site.emailSignIn || (import.meta.env.DEV && import.meta.env.VITE_EMAIL_SIGNIN === '1'));
-  useEffect(() => { void getConfig().then((c) => { if (c.emailSignIn) setEmailOn(true); }); }, []);
+  const [emailOn] = useState(site.emailSignIn || (import.meta.env.DEV && import.meta.env.VITE_EMAIL_SIGNIN === '1'));
+  // Google only for now (owner, 5 Dec): the email-code form appears only if site.json → emailSignIn is set to true.
   const [email, setEmail] = useState(''); const [step, setStep] = useState<'email' | 'code'>('email');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const why = (r: AuthError) => r === 'invalid' ? t('సరైన వివరాలు ఇవ్వండి.', 'Please check what you typed.')
@@ -307,14 +338,14 @@ function Profile() {
   const { t } = useLang(); const { user, updateProfile } = useAuth(); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   if (!user) return null;
   const save = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); const fd = new FormData(e.currentTarget); const name = String(fd.get('name') || '').trim(); const whatsapp = String(fd.get('whatsapp') || '').trim();
-    setBusy(true); const r = await updateProfile({ ...(name && name !== user.name ? { name } : {}), ...(whatsapp && whatsapp !== user.whatsapp ? { whatsapp } : {}) }); setBusy(false);
-    setNote(r.ok ? t('సేవ్ అయింది ✓', 'Saved ✓') : r.reason === 'invalid' ? t('పేరు, సరైన WhatsApp నంబర్ ఇవ్వండి.', 'Enter your name and a valid WhatsApp number.') : t('సేవ్ కాలేదు. మళ్లీ ప్రయత్నించండి.', 'Could not save. Please try again.'));
+    e.preventDefault(); const name = String(new FormData(e.currentTarget).get('name') || '').trim();
+    if (!name || name === user.name) return;
+    setBusy(true); const r = await updateProfile({ name }); setBusy(false);
+    setNote(r.ok ? t('సేవ్ అయింది ✓', 'Saved ✓') : r.reason === 'invalid' ? t('పేరు 2–100 అక్షరాలు ఉండాలి.', 'Name must be 2–100 characters.') : t('సేవ్ కాలేదు. మళ్లీ ప్రయత్నించండి.', 'Could not save. Please try again.'));
   };
   return (
     <form onSubmit={save} className="form nbf">
       <label>{t('పేరు', 'Name')}<input className="field" name="name" defaultValue={user.name} autoComplete="name" maxLength={100} /></label>
-      <label>{t('WhatsApp నంబర్ (వెయిట్‌లిస్ట్‌లో ఇచ్చినది)', 'WhatsApp number (the one you gave the waitlist)')}<input className="field" name="whatsapp" defaultValue={user.whatsapp} inputMode="tel" autoComplete="tel" placeholder="+91…" maxLength={20} /></label>
       <button className="btn ghost" disabled={busy}>{t('సేవ్ చేయండి', 'Save')}</button>{note && <p className="muted">{note}</p>}
     </form>
   );
@@ -363,6 +394,7 @@ function Login() {
 /* ---------- Account: profile for signed-in people ---------- */
 function Account() {
   const { t, lang } = useLang(); const { user, loading, live, signOut } = useAuth(); useTitle(t('అకౌంట్', 'Account'));
+  const payOpenAcct = usePaymentsOpen();
   const { state } = useEnrollment('c1'); const [note, setNote] = useState('');
   useEffect(() => { if (!loading && !user) go('/login?next=/account'); }, [user, loading]);
   const restore = async (e: FormEvent<HTMLFormElement>) => {
@@ -385,7 +417,7 @@ function Account() {
         {live && <Devices />}
         {user.admin && <p><Link to="/admin" className="btn primary">Admin: signups & access</Link></p>}
         <div className="row"><Link to={`/course/${course.slug}`} className="btn ghost">{t('కోర్సు', 'Course')}</Link><button className="btn ghost" onClick={() => void signOut().then(() => go('/'))}>{t('సైన్ అవుట్', 'Sign out')}</button></div></div>
-{PAYMENTS_OPEN && <>
+{payOpenAcct && <>
       <h2 id="restore">{t('యాక్సెస్ రీస్టోర్', 'Restore access')}</h2>
       <p className="muted">{t('చెల్లించారు కానీ లోపలికి రాలేకపోతున్నారా? పేమెంట్ ఐడీ ఇవ్వండి.', 'Paid but not getting in? Give us the payment reference.')}</p>
       <form onSubmit={restore} className="form nbf"><label>Email<input className="field" name="email" type="email" /></label><label>{t('పేమెంట్ రిఫరెన్స్', 'Payment reference')}<input className="field" name="ref" /></label><button className="btn ghost">{t('రీస్టోర్ చేయండి', 'Restore')}</button>{note && <p className="muted">{note}</p>}</form>

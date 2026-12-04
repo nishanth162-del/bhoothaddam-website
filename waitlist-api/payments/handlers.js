@@ -16,7 +16,7 @@ export async function handleCreateOrder({ token, body, ip }, deps) {
   if (!PRODUCTS.includes(productId)) return bad('Unknown product.');
   // Server-side switch (Render env PAYMENTS_OPEN). The site's paymentsOpen only hides the button; THIS refuses orders.
   // Verify, webhook and restore stay on so a payment already in flight is always honoured.
-  if (!deps.paymentsOpen || !razorpay.ready) return bad('Payments are not open yet.', 503);
+  if (!deps.paymentsOpen || !razorpay.ready || razorpay.authOk === false) return bad('Payments are not open yet.', 503);
   if (!limiters.ip.hit(`order:${ip}`)) return bad('Too many tries. Please wait a bit.', 429);
   try {
     const user = await currentUser(token, deps);
@@ -35,6 +35,7 @@ export async function handleCreateOrder({ token, body, ip }, deps) {
       name: 'Bhoothaddam', description: productId, prefill: { email: user.email, name: user.name || '' }, notes: { order: order.id },
     } } };
   } catch (e) {
+    if (e.status === 401) { razorpay.authOk = false; log.error('RAZORPAY REJECTED THE KEYS (401) — Pay buttons hidden until the keys on Render are fixed'); return bad('Payments are temporarily unavailable. Please try again later.', 503); }
     log.error(`ORDER FAILED product=${productId}: ${e.message}`);
     return bad('Could not start the payment. Please try again.', 500);
   }

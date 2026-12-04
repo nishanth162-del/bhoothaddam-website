@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, Lens, useLang } from '../lib';
 import { useAuth, type User } from '../core/auth';
 import { useLessonAccess, lp } from '../core/courses';
@@ -12,11 +12,36 @@ import { useProgress, saveProgress } from '../core/progress';
 function Watermark({ user }: { user: User | null }) {
   const [pos, setPos] = useState({ x: 8, y: 10 });
   useEffect(() => {
-    const id = setInterval(() => setPos({ x: 4 + Math.random() * 60, y: 6 + Math.random() * 78 }), 12000);
+    const id = setInterval(() => setPos({ x: 4 + Math.random() * 60, y: 6 + Math.random() * 78 }), 6000); // moves often: hard to crop out
     return () => clearInterval(id);
   }, []);
   if (!user) return null;
-  return <div className="wm" aria-hidden="true" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}>{user.email}</div>;
+  const stamp = `${user.email} · ${user.id.slice(0, 8)}`;
+  return (<>
+    <div className="wm" aria-hidden="true" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}>{stamp}</div>
+    <div className="wm-tile" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <span key={i}>{stamp}</span>)}</div>
+  </>);
+}
+
+/**
+ * Deterrents against screenshots / screen recording. A web page CANNOT truly block them (only DRM can, and only on some
+ * devices). What this does: pause + cover the video whenever the page loses focus or is hidden (switching to a
+ * recorder or the Snipping Tool usually does that), and on the Print Screen key; plus the moving watermark above.
+ */
+function useShield(video: React.RefObject<HTMLVideoElement>, active: boolean) {
+  const [shield, setShield] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const cover = () => { setShield(true); video.current?.pause(); };
+    const onVis = () => { if (document.hidden) cover(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'PrintScreen' || (e.shiftKey && (e.metaKey || e.ctrlKey) && /^[sS345]$/.test(e.key))) { cover(); try { void navigator.clipboard?.writeText(''); } catch { /* ignore */ } }
+    };
+    addEventListener('blur', cover); document.addEventListener('visibilitychange', onVis);
+    addEventListener('keydown', onKey); addEventListener('keyup', onKey);
+    return () => { removeEventListener('blur', cover); document.removeEventListener('visibilitychange', onVis); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); };
+  }, [active, video]);
+  return { shield, resume: () => { setShield(false); void video.current?.play(); } };
 }
 
 // The player never receives a file URL. It asks getLessonStream(); the server decides.
@@ -28,6 +53,7 @@ export default function LessonPlayer({ lessonId }: { lessonId: string }) {
   const progress = useProgress(found?.course.id ?? 'c1');
   const savedPos = useRef(0); savedPos.current = progress?.lessons[lessonId]?.position ?? 0;
   const isDone = !!progress?.lessons[lessonId]?.completed;
+  const { shield, resume } = useShield(video, res?.status === 'ready' && res.kind === 'hls');
 
   useEffect(() => {
     let off = false; setRes(null);
@@ -85,6 +111,7 @@ export default function LessonPlayer({ lessonId }: { lessonId: string }) {
       <div className="player hls" ref={box} onContextMenu={(e) => e.preventDefault()}>
         {res.draft && <span className="draft-badge">{t('డ్రాఫ్ట్ — అడ్మిన్ మాత్రమే చూడగలరు', 'DRAFT — only admins can see this')}</span>}
         <video ref={video} controls playsInline controlsList="nodownload noremoteplayback nofullscreen" disablePictureInPicture />
+        {shield && <button className="shield" onClick={resume}><b>⏸</b><span>{t('వీడియో ఆపాం — కొనసాగించడానికి క్లిక్ చేయండి', 'Paused — click to continue watching')}</span></button>}
         <Watermark user={user} />
         <button className="fs-btn" onClick={fullscreen} aria-label={t('ఫుల్ స్క్రీన్', 'Fullscreen')} title={t('ఫుల్ స్క్రీన్', 'Fullscreen')}>⛶</button>
       </div>

@@ -77,3 +77,34 @@ export function useMe() {
   }, []);
   return me;
 }
+
+/**
+ * Follower counts: live from the API (/api/stats, refreshed hourly server-side) with site.json as the fallback.
+ * Cached in sessionStorage for 10 minutes so browsing pages doesn't refetch. `live` says which numbers are live.
+ */
+export type SiteStats = { instagramFollowers: number; facebookFollowers: number; youtubeSubscribers: number; totalViews: number; asOf: string; live: { instagram: boolean; facebook: boolean; youtube: boolean }; liveAt: string | null };
+const STATS_KEY = 'bh-stats';
+const baseStats = (): SiteStats => ({ ...site.stats, live: { instagram: false, facebook: false, youtube: false }, liveAt: null });
+function mergeStats(j: { instagram?: number; facebook?: number; youtube?: number; updatedAt?: Record<string, string> } | null): SiteStats {
+  const b = baseStats(); if (!j) return b;
+  const at = Object.values(j.updatedAt ?? {}).sort().pop() ?? null;
+  return {
+    ...b,
+    instagramFollowers: j.instagram ?? b.instagramFollowers, facebookFollowers: j.facebook ?? b.facebookFollowers, youtubeSubscribers: j.youtube ?? b.youtubeSubscribers,
+    live: { instagram: j.instagram != null, facebook: j.facebook != null, youtube: j.youtube != null }, liveAt: at,
+  };
+}
+let statsP: Promise<SiteStats> | null = null;
+function loadStats(): Promise<SiteStats> {
+  try { const c = JSON.parse(sessionStorage.getItem(STATS_KEY) || 'null'); if (c && Date.now() - c.t < 10 * 60 * 1000) return Promise.resolve(mergeStats(c.j)); } catch { /* ignore */ }
+  const api = (import.meta.env.VITE_API_URL as string | undefined) || site.waitlistApi;
+  return (statsP ??= fetch(`${api}/api/stats`, { signal: AbortSignal.timeout(8000) }).then((r) => r.json()).then((j) => {
+    try { sessionStorage.setItem(STATS_KEY, JSON.stringify({ t: Date.now(), j })); } catch { /* ignore */ }
+    return mergeStats(j);
+  }).catch(() => baseStats()));
+}
+export function useStats(): SiteStats {
+  const [s, setS] = useState<SiteStats>(baseStats);
+  useEffect(() => { let off = false; void loadStats().then((x) => { if (!off) setS(x); }); return () => { off = true; }; }, []);
+  return s;
+}

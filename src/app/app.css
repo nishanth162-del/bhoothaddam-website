@@ -60,3 +60,10 @@
 .dl-group{margin:16px 0;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}.dl-group h3{margin:0 0 8px;font-size:1rem}
 .dl-group ul,.attach-list{list-style:none;padding:0;margin:0;display:grid;gap:6px}.dl-group li{display:flex;justify-content:space-between;gap:10px}.dl-group a{color:var(--amber);font-weight:600}
 .attach .row{margin:10px 0 4px;align-items:center}.attach .field{margin:0;width:auto;flex:1 1 180px}.attach-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel2);border-radius:10px;padding:8px 12px}
+
+/* Anti-capture deterrents */
+.player.hls{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wm-tile{position:absolute;inset:0;pointer-events:none;z-index:2;display:grid;grid-template-columns:repeat(2,1fr);align-content:space-around;justify-items:center;transform:rotate(-18deg);opacity:.07;color:#fff;font-size:clamp(10px,1.3vw,14px);font-weight:700;white-space:nowrap}
+.shield{position:absolute;inset:0;z-index:4;border:0;cursor:pointer;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(5,7,13,.92);backdrop-filter:blur(18px);font:inherit}.shield b{font-size:2rem}
+.launch-note{background:color-mix(in srgb,var(--amber) 14%,transparent);border:1px solid var(--amber);border-radius:12px;padding:10px 14px;font-weight:600;margin:10px 0}
+@media(max-width:899px){.split-c .buy{order:-1}}

@@ -8,7 +8,8 @@ import { loadCatalog, loadVideos, handleLessonStream, handleMaster, handleVarian
 import { createRateLimiter } from '../lib.js';
 import { createPayStore } from '../payments/store.js';
 import { createContentStore } from '../content/store.js';
-import { handleGetProgress, handleSaveProgress, handleResources, handleAdminContent, handleAdminSetContent, handleCourseDownloads, handleAdminUploadUrl, handleAdminRecordResource, handleAdminListResources, handleAdminDeleteResource } from '../content/handlers.js';
+import { createStatsProvider, handleStats } from '../social/stats.js';
+import { handleGetProgress, handleSaveProgress, handleResources, handleAdminContent, handleAdminSetContent, handleCourseDownloads, handleAdminUploadUrl, handleAdminRecordResource, handleAdminListResources, handleAdminDeleteResource, handlePublished } from '../content/handlers.js';
 import { createRazorpay } from '../payments/razorpay.js';
 import { loadPricing } from '../payments/pricing.js';
 import { handleCreateOrder, handleCancelOrder, handleWebhook, handleRestore, handleVerifyPayment } from '../payments/handlers.js';
@@ -39,9 +40,10 @@ export function sessionCookie(session, sameSite = process.env.COOKIE_SAMESITE ||
 /** Real dependencies for production. Tests pass their own in-memory ones. */
 export function createDeps({ pool, log }) {
   const deps = {
-    store: createStore(pool), pay: createPayStore(pool), content: createContentStore(pool), razorpay: createRazorpay(), pricing: loadPricing(),
+    store: createStore(pool), pay: createPayStore(pool), content: createContentStore(pool), stats: createStatsProvider({ log }), razorpay: createRazorpay(), pricing: loadPricing(),
     paymentsOpen: /^(1|true|yes|on)$/i.test(process.env.PAYMENTS_OPEN || ''), // server-side go-live switch (default OFF)
-    mailer: createMailer(), google: createGoogleVerifier(), log,
+    // Google-only (owner, 5 Dec): the email-code sign-in stays OFF on the server unless EMAIL_SIGNIN=1, even if a mail key exists.
+    mailer: /^(1|true|yes|on)$/i.test(process.env.EMAIL_SIGNIN || '') ? createMailer() : { ready: false }, google: createGoogleVerifier(), log,
     admins: parseAdmins(), video: createBunnyEmbed(), r2: createR2Video({ ttlSec: 3600 }), catalog: loadCatalog(), videos: loadVideos(),
     limiters: {
       ip: createRateLimiter({ max: 20, windowMs: 15 * 60 * 1000 }),       // per IP: sign-in, orders, restore
@@ -52,7 +54,10 @@ export function createDeps({ pool, log }) {
     },
   };
   setInterval(() => Object.values(deps.limiters).forEach((l) => l.prune()), 10 * 60 * 1000).unref();
-  log.info(`accounts: email sign-in ${deps.mailer.ready ? 'ON' : 'OFF (no RESEND_API_KEY/MAIL_FROM)'}, Google sign-in ${deps.google.ready ? 'ON' : 'OFF (no GOOGLE_CLIENT_ID)'}, admins ${deps.admins.size}, lesson video R2 ${deps.r2.ready ? 'ON' : 'OFF (no R2_* env)'}${deps.video.ready ? ' + Bunny ON' : ''} (${Object.keys(deps.videos).length} mapped), payments ${deps.razorpay.ready ? `keys ${deps.razorpay.mode}, orders ${deps.paymentsOpen ? 'OPEN' : 'CLOSED (PAYMENTS_OPEN off)'}${deps.razorpay.webhookReady ? '' : ', webhook OFF (no RAZORPAY_WEBHOOK_SECRET)'}` : 'OFF (no RAZORPAY_KEY_ID/SECRET)'}`);
+  // Check the Razorpay keys at startup and every 30 min: wrong/revoked keys → Pay buttons hidden (never a broken button).
+  const checkRzp = () => deps.razorpay.ready && deps.razorpay.checkKeys?.().then((ok) => { if (ok === false) log.error('Razorpay keys rejected (401): payments hidden until RAZORPAY_KEY_ID/SECRET are fixed'); });
+  checkRzp(); setInterval(checkRzp, 30 * 60 * 1000).unref();
+  log.info(`accounts: email sign-in ${deps.mailer.ready ? 'ON' : 'OFF (needs EMAIL_SIGNIN=1 + RESEND_API_KEY/MAIL_FROM)'}, Google sign-in ${deps.google.ready ? 'ON' : 'OFF (no GOOGLE_CLIENT_ID)'}, admins ${deps.admins.size}, lesson video R2 ${deps.r2.ready ? 'ON' : 'OFF (no R2_* env)'}${deps.video.ready ? ' + Bunny ON' : ''} (${Object.keys(deps.videos).length} mapped), stats ${Object.entries(deps.stats.configured).filter(([,v])=>v).map(([k])=>k).join('+') || 'OFF'}, payments ${deps.razorpay.ready ? `keys ${deps.razorpay.mode}, orders ${deps.paymentsOpen ? 'OPEN' : 'CLOSED (PAYMENTS_OPEN off)'}${deps.razorpay.webhookReady ? '' : ', webhook OFF (no RAZORPAY_WEBHOOK_SECRET)'}` : 'OFF (no RAZORPAY_KEY_ID/SECRET)'}`);
   return deps;
 }
 
@@ -96,8 +101,10 @@ export function accountsRouter({ pool, allowed, log, deps: given }) {
   r.get('/sessions', async (req, res) => send(res, await handleListSessions(ctx(req), deps)));
   r.post('/sessions/:id/revoke', async (req, res) => send(res, await handleRevokeSession({ ...ctx(req), sessionId: req.params.id }, deps)));
   r.get('/me', async (req, res) => send(res, await handleMe(ctx(req), deps)));
+  // Live follower counts (public, cached 1 h). Browsers may cache it for 10 min.
+  r.get('/stats', async (req, res) => { const out = deps.stats ? await handleStats(ctx(req), deps) : { status: 200, json: { ok: true, updatedAt: {} } }; res.set('Cache-Control', 'public, max-age=600'); res.status(out.status).json(out.json); });
   // What the site may show. No secrets: just which features are switched on server-side.
-  r.get('/config', (_req, res) => res.json({ ok: true, paymentsOpen: !!(deps.paymentsOpen && deps.razorpay?.ready), emailSignIn: !!deps.mailer?.ready, googleSignIn: !!deps.google?.ready }));
+  r.get('/config', (_req, res) => res.json({ ok: true, paymentsOpen: !!(deps.paymentsOpen && deps.razorpay?.ready && deps.razorpay?.authOk !== false), emailSignIn: !!deps.mailer?.ready, googleSignIn: !!deps.google?.ready }));
   r.patch('/me', async (req, res) => send(res, await handleUpdateMe(ctx(req), deps)));
   r.get('/enrollment/:courseId', async (req, res) => send(res, await handleEnrollment({ ...ctx(req), courseId: req.params.courseId }, deps)));
   r.post('/lessons/:id/stream', async (req, res) => send(res, await handleLessonStream({ ...ctx(req), lessonId: req.params.id }, deps)));
@@ -112,6 +119,7 @@ export function accountsRouter({ pool, allowed, log, deps: given }) {
   r.get('/progress', async (req, res) => send(res, await handleGetProgress({ ...ctx(req), courseId: String(req.query.course || 'c1') }, deps)));
   r.post('/progress', async (req, res) => send(res, await handleSaveProgress(ctx(req), deps)));
   r.get('/lessons/:id/resources', async (req, res) => send(res, await handleResources({ ...ctx(req), lessonId: req.params.id }, deps)));
+  r.get('/courses/:courseId/published', async (req, res) => send(res, await handlePublished({ ...ctx(req), courseId: req.params.courseId }, deps)));
   r.get('/courses/:courseId/downloads', async (req, res) => send(res, await handleCourseDownloads({ ...ctx(req), courseId: req.params.courseId }, deps)));
   r.post('/admin/resources/upload-url', async (req, res) => send(res, await handleAdminUploadUrl(ctx(req), deps)));
   r.post('/admin/resources', async (req, res) => send(res, await handleAdminRecordResource(ctx(req), deps)));

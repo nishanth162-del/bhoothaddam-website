@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // The whole signup flow as a framework-free function: easy to test, and server.js is just wiring.
 import { validate, mask } from './lib.js';
 
@@ -31,13 +32,14 @@ export async function handleSignup({ body, ip }, { pool, limiter, log }) {
 }
 
 /**
- * Token-gated read of all signups, newest first — so Ash can check who has
+ * Token-gated read of all signups, newest first — so the Bhoothaddam team can check who has
  * joined without Supabase dashboard access. The token is the WAITLIST_TOKEN
  * env var (same one the old sync used). Read-only: no write, no delete.
  */
 export async function handleListSignups({ token }, { pool, log }) {
   const expected = process.env.WAITLIST_TOKEN;
-  if (!expected || token !== expected) return { status: 401, json: { ok: false, error: 'unauthorized' } };
+  const a = Buffer.from(String(token || '')); const b = Buffer.from(String(expected || ''));
+  if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { status: 401, json: { ok: false, error: 'unauthorized' } };
   try {
     const r = await pool.query(`select id, created_at, name, whatsapp, product from waitlist_signups order by created_at desc limit 500`);
     return { status: 200, json: { ok: true, count: r.rows.length, signups: r.rows } };

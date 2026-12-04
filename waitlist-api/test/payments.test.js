@@ -57,7 +57,7 @@ async function setup({ razorpayReady = true, remotePayments = {}, paymentsOpen =
   };
   const signIn = async (who, email) => { await call(who, 'POST', '/auth/email/start', { email }); await call(who, 'POST', '/auth/email/verify', { email, code: sent.at(-1).code }); };
   const captured = (rzpOrder, amount, id = `pay_${crypto.randomBytes(6).toString('hex')}`) => ({ event: 'payment.captured', payload: { payment: { entity: { id, order_id: rzpOrder, amount, status: 'captured' } } } });
-  return { store, pay, created, call, hook, signIn, captured, close: () => server.close() };
+  return { store, pay, created, call, hook, signIn, captured, razorpayRef: razorpay, close: () => server.close() };
 }
 
 test('price table: course ₹499 for 5, then ₹699 for 15, then ₹999; bundle 20% off course + 1-on-1 (by course sales); 1-on-1 ₹499', () => {
@@ -256,4 +256,15 @@ test('admin orders: admins only; shows buyer, amount, status and paid revenue', 
   const r = await s.call('boss', 'GET', '/admin/orders');
   assert.equal(r.status, 200); assert.equal(r.json.paidCount, 1); assert.equal(r.json.paidPaise, 49900);
   assert.equal(r.json.orders[0].email, 'ravi@x.com'); assert.equal(r.json.orders[0].status, 'paid');
+});
+
+test('wrong Razorpay keys: config says payments closed (no Pay button) and orders answer 503, never a broken checkout', async (t) => {
+  const s = await setup(); t.after(s.close);
+  await s.signIn('ravi', 'ravi@x.com');
+  assert.equal((await s.call('anon', 'GET', '/config')).json.paymentsOpen, true);
+  s.razorpayRef.createOrder = async () => { const e = new Error('Razorpay POST /orders → HTTP 401'); e.status = 401; throw e; };
+  const r = await s.call('ravi', 'POST', '/orders', { productId: 'course' });
+  assert.equal(r.status, 503);
+  assert.equal((await s.call('anon', 'GET', '/config')).json.paymentsOpen, false, 'Pay button hidden after Razorpay rejects the keys');
+  assert.equal((await s.call('ravi', 'POST', '/orders', { productId: 'course' })).status, 503);
 });

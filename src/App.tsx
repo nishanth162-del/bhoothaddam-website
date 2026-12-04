@@ -4,6 +4,7 @@ import { pop, boing, setSound, soundOn } from './sound';
 const loadCourses = () => import('./app/CourseApp'); // code-split: the public site never downloads this
 const CourseApp = lazy(loadCourses);
 import { Home, Videos, VideoPage, Suggest, About, Services, NotFound, Handles } from './pages';
+import { Terms, Privacy, Refunds } from './legal';
 
 /** Header account entry: "Sign in" (→ /login) or the signed-in person's initial (→ /account). */
 function AccountButton() {
@@ -65,6 +66,7 @@ function Footer() {
           <a href={`mailto:${site.email}`}>{site.email}</a>
         </div>
       </div>
+      <p className="wrap muted copy legal-links"><Link to="/terms">{t('నిబంధనలు', 'Terms')}</Link> · <Link to="/privacy">{t('ప్రైవసీ', 'Privacy')}</Link> · <Link to="/refunds">{t('రీఫండ్ పాలసీ', 'Refund & cancellation')}</Link></p>
       <p className="wrap muted copy">© 2026 Bhoothaddam · {t('ప్రతి వారం కొత్త వీడియోలు', 'New videos every week')}</p>
     </footer>
   );
@@ -120,7 +122,7 @@ function Shell() {
 
   const m = path.match(/^\/v\/([^/]+)$/);
   const page = path === '/' ? <Home /> : path === '/videos' ? <Videos /> : path === '/services' ? <Services /> : path === '/about' ? <About />
-    : path === '/suggest' ? <Suggest /> : m ? <VideoPage slug={m[1]} /> : isAppPath(path) ? <Suspense fallback={<div className="wrap app-loading" />}><CourseApp /></Suspense> : <NotFound />;
+    : path === '/suggest' ? <Suggest /> : path === '/terms' ? <Terms /> : path === '/privacy' ? <Privacy /> : path === '/refunds' ? <Refunds /> : m ? <VideoPage slug={m[1]} /> : isAppPath(path) ? <Suspense fallback={<div className="wrap app-loading" />}><CourseApp /></Suspense> : <NotFound />;
   return (
     <>
       <a className="skip" href="#main">{t('కంటెంట్‌కు వెళ్లండి', 'Skip to content')}</a>

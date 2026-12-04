@@ -208,3 +208,19 @@ Files for viewers: project files, templates, skill files, PDFs. A file belongs t
 **R2 setup for browser uploads:** the API's R2 token on Render must be **Object Read & Write** (scoped to the `bhoothaddam-lessons` bucket only), and the bucket's CORS rule must allow `PUT`:
 `[{"AllowedOrigins":["https://bhoothaddam.in","https://www.bhoothaddam.in"],"AllowedMethods":["GET","HEAD","PUT"],"AllowedHeaders":["*"],"MaxAgeSeconds":86400}]`
 (With a read-only token, uploads from the admin page fail and only the PC script works.)
+
+## Live follower counts — `GET /api/stats` (Dec 2026)
+Public, cached 1 hour on the server (browsers 10 min). The site shows these numbers with a "● Live" badge, falling back to `site.json → stats` for anything not configured. Keys stay on the server.
+
+| Render env | Count | Notes |
+|---|---|---|
+| `YOUTUBE_API_KEY` (+ optional `YOUTUBE_HANDLE`, default `@bhoothaddam-3d`) | YouTube subscribers | Google Cloud API key with YouTube Data API v3 enabled. Restrict it to that API. |
+| `META_ACCESS_TOKEN` + `IG_USER_ID` | Instagram followers | Instagram must be a Business/Creator account linked to the Facebook Page; use a long-lived Page access token from a Meta app (permissions: `instagram_basic`, `pages_read_engagement`). |
+| `META_ACCESS_TOKEN` + `FB_PAGE_ID` | Facebook followers | Same token. |
+
+The startup log line shows e.g. `stats youtube+instagram+facebook`. A failing source keeps its last good number; tokens are redacted from logs.
+
+## Player deterrents + accounts without phone numbers
+- Lesson player: pauses and covers the video when the page loses focus / is hidden / on Print Screen or Win+Shift+S; moving watermark (email + account code) every 6 s plus a faint tiled watermark. **A website cannot fully block screenshots or screen recording** — only DRM (Widevine/FairPlay, a paid service) blacks out captures, and only on some devices; a phone camera always works. The watermark makes any leak traceable to the account.
+- Accounts are email / Google only: the profile asks for a name only, and waitlist numbers are no longer copied onto accounts. (The pre-launch waitlist form still asks for WhatsApp; it disappears once payments open.)
+- `site.json → courseLaunch` ("2026-12-07"): "Videos go live on 7 December" on the course and checkout pages until that day.

@@ -18,6 +18,9 @@ const pages = [
   ['/videos', 'Videos | వీడియోలు — Bhoothaddam', 'All Bhoothaddam science explainers in Telugu: body, tech, engineering, everyday objects. అన్ని భూతద్దం వీడియోలు.', og],
   ['/services', 'Services: 3D videos & sponsorships | సేవలు — Bhoothaddam', '30–60s 3D product explainers and channel sponsorships. 30–60 సెకన్ల 3D ప్రొడక్ట్ ఎక్స్‌ప్లైనర్లు, ఛానెల్ స్పాన్సర్‌షిప్‌లు.', og],
   ['/about', 'About | మా గురించి — Bhoothaddam', 'What Bhoothaddam means and how each video is made. భూతద్దం అంటే ఏమిటి, వీడియోలు ఎలా తయారవుతాయి.', og],
+  ['/terms', 'Terms of use — Bhoothaddam', 'Terms of use for Bhoothaddam courses and sessions.', og],
+  ['/privacy', 'Privacy policy — Bhoothaddam', 'What Bhoothaddam collects and why.', og],
+  ['/refunds', 'Refund & cancellation policy — Bhoothaddam', 'All sales final, lifetime access — Bhoothaddam courses and 1-on-1 sessions.', og],
   ['/suggest', 'Suggest a topic | టాపిక్ సూచించండి — Bhoothaddam', 'Tell me what to zoom into next. తర్వాతి వీడియోకు మీ ప్రశ్న చెప్పండి.', og],
 ];
 for (const v of vids) {
@@ -32,7 +35,7 @@ for (const c of cdata.courses) {
   pages.push([`/course/${c.slug}`, `${c.title.en} | ${c.title.te} — Bhoothaddam`, `${c.tagline.en} ${c.tagline.te}`, og]);
   for (const m of c.modules) for (const l of m.lessons) pages.push([`/lesson/${l.id}`, `${l.title.en} — ${c.title.en}`, `Lesson: ${l.title.en}`, og, NOINDEX]);
 }
-for (const p of cdata.products) pages.push([`/checkout/${p.slug}`, `Waitlist: ${p.title.en} — Bhoothaddam`, `Join the waitlist for ${p.title.en}.`, og, NOINDEX]);
+for (const p of cdata.products) pages.push([`/checkout/${p.slug}`, site.paymentsOpen ? `Checkout: ${p.title.en} — Bhoothaddam` : `Waitlist: ${p.title.en} — Bhoothaddam`, site.paymentsOpen ? `Buy ${p.title.en}.` : `Join the waitlist for ${p.title.en}.`, og, NOINDEX]);
 pages.push(['/account', 'Account — Bhoothaddam', 'Your Bhoothaddam account.', og, NOINDEX]);
 pages.push(['/login', 'Sign in — Bhoothaddam', 'Sign in or create your Bhoothaddam account.', og, NOINDEX]);
 pages.push(['/admin', 'Admin — Bhoothaddam', 'Admin.', og, NOINDEX]);

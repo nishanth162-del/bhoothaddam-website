@@ -27,6 +27,12 @@ const allowed = new Set(['https://bhoothaddam.in', 'https://www.bhoothaddam.in',
 const app = express();
 app.set('trust proxy', 1); // Render sits behind one proxy: req.ip is the real client IP
 app.disable('x-powered-by');
+// Security headers on every API answer: HTTPS only, never framed, no MIME sniffing, no referrer leaks.
+app.use((_req, res, next) => {
+  res.set({ 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-site', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" });
+  next();
+});
 // Accounts API (/api/*): its own CORS with credentials + CSRF guard, mounted before the waitlist CORS below.
 const deps = createDeps({ pool, log });
 // Razorpay webhook first: it needs the RAW body for the signature check (no JSON parser before it).
@@ -47,9 +53,9 @@ app.post('/waitlist', async (req, res) => {
   res.status(out.status).json(out.json);
 });
 
-// Token-gated read of all signups (newest first) — for Ash to check who joined. ?token=<WAITLIST_TOKEN>
+// Token-gated read of all signups (newest first) — for the Bhoothaddam team to check who joined. ?token=<WAITLIST_TOKEN>
 app.get('/signups', async (req, res) => {
-  const out = await handleListSignups({ token: req.query.token }, { pool, log });
+  const out = await handleListSignups({ token: req.get('x-waitlist-token') || req.query.token }, { pool, log }); // header preferred: query strings end up in logs
   res.status(out.status).json(out.json);
 });
 

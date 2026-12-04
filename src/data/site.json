@@ -7,13 +7,13 @@
   "formEndpoint": "https://formspree.io/f/YOUR_FORM_ID",
   "waitlistApi": "https://api.bhoothaddam.in",
   "accountsOpen": true,
-  "paymentsOpen": false,
+  "paymentsOpen": true,
   "emailSignIn": false,
   "googleClientId": "701585205776-nvmhmlev5ed9o9nctocdnsmq1pgtb8r4.apps.googleusercontent.com",
   "stats": {
-    "asOf": "2026-11-29",
+    "asOf": "2026-12-05",
     "instagramFollowers": 25761,
-    "youtubeSubscribers": 938,
+    "youtubeSubscribers": 2610,
     "topReelViews": 2702660,
     "facebookFollowers": 9636,
     "totalViews": 4702361
@@ -172,5 +172,11 @@
     "bundle": 798,
     "bundleActual": 998
   },
-  "aboutStills": []
+  "aboutStills": [],
+  "courseLaunch": "2026-12-07",
+  "legal": {
+    "operator": "Bhoothaddam",
+    "city": "Hyderabad",
+    "updated": "2026-12-05"
+  }
 }

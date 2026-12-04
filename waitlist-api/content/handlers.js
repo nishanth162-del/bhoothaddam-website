@@ -115,7 +115,10 @@ export async function handleCourseDownloads({ token, courseId }, deps) {
     const admin = isAdmin(user, deps);
     const enrolled = admin || (user ? await deps.store.hasEntitlement(user.id, courseId) : false);
     const scope = `course:${courseId}`;
-    const rows = await deps.content.resourcesIn([scope, ...lessons.map(([id]) => id)]);
+    // A lesson's files appear only once its video is published and unlocked — files never leak ahead of release.
+    const media = Object.fromEntries((await deps.content.allMedia()).map((m) => [m.lesson_id, m]));
+    const released = (id) => { const m = media[id]; return !!m && m.status === 'live' && (!m.release_at || new Date(m.release_at) <= new Date()); };
+    const rows = (await deps.content.resourcesIn([scope, ...lessons.map(([id]) => id)])).filter((r) => admin || r.lesson_id === scope || released(r.lesson_id));
     const canGet = (row) => enrolled || (row.lesson_id !== scope && deps.catalog.get(row.lesson_id)?.freePreview);
     const item = (r) => ({ id: r.id, title: r.title, size: r.size_bytes, ...(canGet(r) && deps.r2?.ready ? { url: deps.r2.presign(r.r2_key) } : { locked: true }) });
     const groups = [];
@@ -190,4 +193,18 @@ export async function handleAdminDeleteResource({ token, id }, deps) {
     await deps.pay?.audit({ actor: `admin:${user.id}`, action: 'resource_deleted', details: { key: row.r2_key } });
     return { status: 200, json: { ok: true } };
   } catch (e) { deps.log.error(`DELETE RESOURCE FAILED: ${e.message}`); return bad('server error', 500); }
+}
+
+/**
+ * GET /api/courses/:courseId/published — public: which lessons have a PUBLISHED video, and their unlock date.
+ * The site uses it so buttons only appear when they work (free-preview button, ▶ vs "coming soon" in the syllabus).
+ */
+export async function handlePublished({ courseId }, deps) {
+  try {
+    const ids = [...deps.catalog.entries()].filter(([, l]) => l.courseId === courseId).map(([id]) => id);
+    if (!ids.length) return bad('unknown course', 404);
+    const storageOk = !!deps.r2?.ready;
+    const media = storageOk ? (await deps.content.allMedia()).filter((m) => m.status === 'live' && ids.includes(m.lesson_id)) : [];
+    return { status: 200, json: { ok: true, lessons: Object.fromEntries(media.map((m) => [m.lesson_id, { releaseAt: m.release_at ?? null, durationSec: m.duration_sec ?? null }])) } };
+  } catch (e) { deps.log.error(`PUBLISHED FAILED: ${e.message}`); return bad('server error', 500); }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as RPE, type ReactNode } from 'react';
-import { site, videos, cats, catLabel, fmt, Link, Lens, useLang, type Video, type L } from './lib';
+import { site, videos, cats, catLabel, fmt, Link, Lens, useLang, type Video, type L, useStats, type SiteStats } from './lib';
 import LensStage from './LensStage';
 import { ding, whistle } from './sound';
 
@@ -29,29 +29,34 @@ function Follow() {
   );
 }
 const fmtPlus = (n: number) => (Math.floor(n / 1e5) / 10).toFixed(1) + 'M+';
-const asOf = (lang: string) => new Date(site.stats.asOf).toLocaleDateString(lang === 'te' ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const asOf = (lang: string, d: string) => new Date(d).toLocaleDateString(lang === 'te' ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+/** "Live" when every number shown came from the platforms this hour, otherwise the date the fallback numbers were taken. */
+const Updated = ({ s, lang, t, className }: { s: SiteStats; lang: string; t: (te: string, en: string) => string; className: string }) => {
+  const allLive = s.live.instagram && s.live.facebook && s.live.youtube;
+  return <p className={className}>{allLive ? <><i className="live-dot" aria-hidden="true" /> {t('లైవ్', 'Live')}</> : <>{t('అప్‌డేట్:', 'Updated:')} {asOf(lang, s.liveAt ?? s.asOf)}</>}</p>;
+};
 function Stats() {
-  const { t, lang } = useLang(); const s = site.stats;
+  const { t, lang } = useLang(); const s = useStats();
   return (
     <div className="stats">
       <div><b>{fmt(s.instagramFollowers)}</b><span>{t('Instagram ఫాలోవర్లు', 'Instagram followers')}</span></div>
       <div><b>{fmt(s.facebookFollowers)}</b><span>{t('Facebook ఫాలోవర్లు', 'Facebook followers')}</span></div>
       <div><b>{fmt(s.youtubeSubscribers)}</b><span>{t('YouTube సబ్‌స్క్రైబర్లు', 'YouTube subscribers')}</span></div>
       <div><b>{fmtPlus(s.totalViews)}</b><span>{t('మొత్తం వ్యూస్', 'Total views')}</span></div>
-      <p className="asof">{t('అప్‌డేట్:', 'Updated:')} {asOf(lang)}</p>
+      <Updated s={s} lang={lang} t={t} className="asof" />
     </div>
   );
 }
 /** Giant numbers as typography. Overall total only — never per-video view counts. */
 function NumStrip() {
-  const { t, lang } = useLang(); const s = site.stats;
+  const { t, lang } = useLang(); const s = useStats();
   return (
     <div className="numstrip">
       <div className="ns1"><b>{fmtPlus(s.totalViews)}</b><span>{t('మొత్తం వ్యూస్ — Instagram + YouTube, అక్టోబర్ 2026 నుంచి', 'total views · Instagram + YouTube since Oct 2026')}</span></div>
       <div><b>{fmt(s.instagramFollowers)}</b><span>Instagram</span></div>
       <div><b>{fmt(s.facebookFollowers)}</b><span>Facebook</span></div>
       <div><b>{fmt(s.youtubeSubscribers)}</b><span>YouTube</span></div>
-      <p className="asof hand">{t('అప్‌డేట్:', 'as of')} {asOf(lang)}</p>
+      <Updated s={s} lang={lang} t={t} className="asof hand" />
     </div>
   );
 }

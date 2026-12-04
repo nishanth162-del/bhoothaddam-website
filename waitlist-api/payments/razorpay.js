@@ -31,8 +31,16 @@ export function createRazorpay({ keyId = process.env.RAZORPAY_KEY_ID, keySecret 
     if (!r.ok) { const e = new Error(`Razorpay ${method} ${path.split('/').slice(0, 2).join('/')} → HTTP ${r.status}`); e.status = r.status; throw e; }
     return j;
   };
-  return {
+  const api = {
     ready: !!(keyId && keySecret),            // orders + checkout verify + restore
+    authOk: null,                             // null = not checked yet; false = Razorpay rejected the keys (401)
+    /** Ask Razorpay whether these keys work (cheap read). Sets authOk. Never throws. */
+    async checkKeys() {
+      if (!keyId || !keySecret) { api.authOk = false; return false; }
+      try { await call('GET', '/orders?count=1'); api.authOk = true; }
+      catch (e) { if (e.status === 401) api.authOk = false; }
+      return api.authOk;
+    },
     webhookReady: !!webhookSecret,            // webhook needs its own secret (Razorpay dashboard → Webhooks)
     keyId,
     mode: keyId?.startsWith('rzp_live_') ? 'live' : 'test',
@@ -45,4 +53,5 @@ export function createRazorpay({ keyId = process.env.RAZORPAY_KEY_ID, keySecret 
     capturePayment: (id, amount) => call('POST', `/payments/${encodeURIComponent(id)}/capture`, { amount, currency: 'INR' }),
     async fetchOrderPayments(orderId) { return (await call('GET', `/orders/${encodeURIComponent(orderId)}/payments`)).items || []; },
   };
+  return api;
 }
