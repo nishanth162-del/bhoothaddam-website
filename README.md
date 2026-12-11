@@ -26,10 +26,10 @@ Render settings: Build `npm install && npm run build` · Publish directory `dist
 ## Round 2 (29 Nov 2026) – what changed
 - **English is the default**; EN / తెలుగు toggle in the header and footer, remembered in localStorage. Prerendered titles/OG are English-first with Telugu alongside.
 - **Facebook (Bhoothaddam D)** is in every handle row: header, hero buttons, footer, Services, About, JSON-LD. `site.json` → `facebook` (share link) and `facebookCanonical`. Followers: `stats.facebookFollowers`.
-- **Draggable lens hero** (`src/LensStage.tsx`): drag the ring (finger on mobile, arrow keys too) and it magnifies the hidden system; a soft "lock" pop + handwritten callout fire when it settles on a detail. The line-art phone/tap/pot is a **placeholder** – replace with real stills.
-- Real numbers as type (`site.json` → `highlights`), handwritten layer (Caveat + Lakki Reddy), Polaroid collage, a mini-lens on every video card, scroll = zoom between sections, first-person copy.
+- **Draggable lens hero** (`src/LensStage.tsx`): a real frame from the latest Short (its YouTube thumbnail, or its `still`), with a magnifying glass you drag over it (finger, mouse or arrow keys). Inside the glass the same frame is drawn 2.2× bigger. No 3D library.
+- Design (Dec 2026 redesign): dark editorial look, turmeric accent `#f5b301`, Anek Telugu for headings, Inter + Noto Sans Telugu for text. Real numbers as type (`site.json` → `highlights`), thumbnails cropped to the picture (no YouTube bars), first-person copy. Sounds are off until the visitor turns them on in Settings.
 - **Reveal bug guarded**: the observer watches the unclipped `<section>` and adds `.in` to the inner `.reveal` (never observe an element that hides itself). Mobile hero bottom padding stays 64px.
-- **Real stills:** drop JPGs in `public/stills/` and set `"still": "/stills/name.jpg"` on a video in `videos.json`. It is used for cards, the mini-lens, the poster and the OG image. No stills are included – I don't have your frames.
+- **Real stills:** drop JPGs in `public/stills/` and set `"still": "/stills/name.jpg"` on a video in `videos.json`. It is used for cards, the hero lens and the poster. No stills are included; without one, the YouTube thumbnail is used.
 
 ## Merging into your live repo (commit d070364b)
 Your repo already has changes this zip doesn't know about. **Keep your versions of:** `src/data/videos.json` (real reel URLs), `public/favicon.svg`, `public/robots.txt`, `.oxlintrc.json`, `.gitignore`. For `package.json` only add `"hls.js": "^1.5.17"` to dependencies, then `npm install`. Take everything else. If you keep your `videos.json`, nothing breaks: `still` is optional.
@@ -59,5 +59,5 @@ Add a video = add one object:
 5. `public/og.png` is the 1200×630 share image (English only) used for WhatsApp/Instagram link previews of every page without its own video thumbnail. Replace it with a designed one any time; keep the same size and name.
 
 ## Notes
-- Hero: Three.js lens (lazy-loaded, pauses off-screen, honours reduced-motion). UI sounds are synthesised in `src/sound.ts` (no audio files): pop on taps, boing on theme flip, ding / slide-whistle in the brief checker on Services. Header sound toggle is remembered.
+- Hero: the lens over a real video frame (see above). UI sounds are synthesised in `src/sound.ts` (no audio files), off by default: pop on taps, boing on theme flip, ding / slide-whistle in the brief checker on Services. The sound setting is remembered.
 - No prices anywhere – every pricing spot is "Contact us to discuss your project" (mailto).

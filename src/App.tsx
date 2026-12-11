@@ -3,7 +3,15 @@ import { LangProvider, useLang, usePath, Link, Lens, site, videos, isAppPath, us
 import { pop, boing, setSound, soundOn } from './sound';
 const loadCourses = () => import('./app/CourseApp'); // code-split: the public site never downloads this
 const CourseApp = lazy(loadCourses);
-import { Home, Videos, VideoPage, Suggest, About, Services, NotFound, Handles } from './pages';
+import { Home, Videos, VideoPage, Suggest, About, Services, NotFound } from './pages';
+
+const SunIcon = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>;
+const MoonIcon = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>;
+const SoundIcon = (on: boolean) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" />{on ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /> : <path d="M17 9l5 6M22 9l-5 6" />}</svg>;
+
+function Logo() {
+  return <Link to="/" className="logo" aria-label="Bhoothaddam, home"><Lens size={32} /><span className="logo-t" aria-hidden="true"><span className="wm-te" lang="te">భూతద్దం</span><span className="wm-en">Bhoothaddam</span></span></Link>;
+}
 
 /** Header account entry: "Sign in" (→ /login) or the signed-in person's initial (→ /account). */
 function AccountButton() {
@@ -34,8 +42,8 @@ function Prefs({ className = '' }: { className?: string }) {
   const toggleSound = () => { const n = !snd; setSound(n); dispatchEvent(new Event('bh-prefs')); if (n) pop(); };
   return (
     <span className={`prefs ${className}`}>
-      <button className="chip-btn" onClick={toggleSound} aria-pressed={snd} aria-label={t('శబ్దాలు', 'Sounds')} title={t('శబ్దాలు', 'Sounds')} data-nosound>{snd ? '🔊' : '🔇'}</button>
-      <button className="chip-btn" onClick={flip} aria-label={theme === 'dark' ? t('లైట్ థీమ్', 'Switch to light theme') : t('డార్క్ థీమ్', 'Switch to dark theme')} title={t('థీమ్', 'Theme')} data-nosound>{theme === 'dark' ? '☾' : '☀'}</button>
+      <button className="chip-btn" onClick={toggleSound} aria-pressed={snd} aria-label={t('శబ్దాలు', 'Sounds')} title={t('శబ్దాలు', 'Sounds')} data-nosound>{SoundIcon(snd)}</button>
+      <button className="chip-btn" onClick={flip} aria-label={theme === 'dark' ? t('లైట్ థీమ్', 'Switch to light theme') : t('డార్క్ థీమ్', 'Switch to dark theme')} title={t('థీమ్', 'Theme')} data-nosound>{theme === 'dark' ? SunIcon : MoonIcon}</button>
     </span>
   );
 }
@@ -49,7 +57,7 @@ function Header() {
   return (
     <header className="hdr">
       <div className="wrap hdr-in">
-        <Link to="/" className="logo" aria-label="Bhoothaddam"><Lens size={30} /><b>{t('భూతద్దం', 'Bhoothaddam')}</b></Link>
+        <Logo />
         <nav className="nav" aria-label="Main">
           <Link to="/videos" aria-current={cur('/videos')}>{t('వీడియోలు', 'Videos')}</Link>
           <Link to="/services" aria-current={cur('/services')}>{t('సేవలు', 'Services')}</Link>
@@ -72,20 +80,38 @@ function Header() {
 
 function Footer() {
   const { t } = useLang();
+  const ext = { target: '_blank', rel: 'noopener' } as const;
   return (
     <footer className="ftr">
       <div className="wrap ftr-in">
-        <div>
-          <Link to="/" className="logo"><Lens size={30} /><b>{t('భూతద్దం', 'Bhoothaddam')}</b></Link>
-          <p className="muted">{t('తెలుగులో సైన్స్ — చూసి అర్థం చేసుకోండి.', 'Science in Telugu, made visual.')}</p>
+        <div className="ftr-brand">
+          <Logo />
+          <p className="muted about-line">{t('తెలుగులో 3D సైన్స్. రోజువారీ వస్తువుల లోపల దాగిన సిస్టమ్‌ను, నిజమైన సంఖ్యలతో చూపిస్తాం.', 'Science in Telugu, made visual. The hidden system inside everyday things, with real numbers.')}</p>
         </div>
+        <nav className="ftr-links" aria-label={t('సైట్', 'Site')}>
+          <h4>{t('చూడండి', 'Explore')}</h4>
+          <Link to="/videos">{t('వీడియోలు', 'Videos')}</Link>
+          <Link to="/courses">{t('కోర్సులు', 'Courses')}</Link>
+          <Link to="/about">{t('మా గురించి', 'About')}</Link>
+          <Link to="/suggest">{t('టాపిక్ సూచించండి', 'Suggest a topic')}</Link>
+        </nav>
         <div className="ftr-links">
-          <Handles />
+          <h4>{t('బ్రాండ్ల కోసం', 'For brands')}</h4>
+          <Link to="/services#client">{t('క్లయింట్ వీడియోలు', 'Client videos')}</Link>
+          <Link to="/services#sponsor">{t('స్పాన్సర్‌షిప్‌లు', 'Sponsorships')}</Link>
           <a href={`mailto:${site.email}`}>{site.email}</a>
         </div>
+        <div className="ftr-links">
+          <h4>{t('ఫాలో', 'Follow')}</h4>
+          <a href={site.instagram} {...ext}>Instagram</a>
+          <a href={site.youtube} {...ext}>YouTube</a>
+          <a href={site.facebook} {...ext}>Facebook</a>
+        </div>
+      </div>
+      <div className="wrap ftr-bottom">
+        <p className="muted copy">© 2026 Bhoothaddam · {t('ప్రతి వారం కొత్త వీడియోలు', 'New videos every week')}</p>
         <div className="ftr-prefs"><span className="muted small">{t('సెట్టింగ్స్', 'Settings')}</span><Prefs /></div>
       </div>
-      <p className="wrap muted copy">© 2026 Bhoothaddam · {t('ప్రతి వారం కొత్త వీడియోలు', 'New videos every week')}</p>
     </footer>
   );
 }
@@ -112,22 +138,10 @@ function Shell() {
       if (el.closest('a,button,label') && !el.closest('[data-nosound]')) pop();
     };
     document.addEventListener('click', click);
-    const cur = document.getElementById('cursor-lens');
-    const fine = matchMedia('(pointer:fine)').matches;
-    const mv = (e: PointerEvent) => {
-      const el = e.target as HTMLElement;
-      if (cur && fine) {
-        cur.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; cur.dataset.on = '1';
-        cur.dataset.big = el.closest('a,button,.lensy,input,textarea,label,.lens-ring') ? '1' : '0';
-      }
-      const c = el.closest('.lensy') as HTMLElement | null;
-      if (c) { const b = c.getBoundingClientRect(); c.style.setProperty('--mx', e.clientX - b.left + 'px'); c.style.setProperty('--my', e.clientY - b.top + 'px'); }
-    };
-    addEventListener('pointermove', mv);
-    return () => { document.removeEventListener('click', click); removeEventListener('pointermove', mv); };
+    return () => document.removeEventListener('click', click);
   }, []);
 
-  // Scroll = zoom. RULE: observe the UNCLIPPED/unscaled <section>, then add `.in` to the inner `.reveal`.
+  // Sections fade in as they scroll into view. RULE: observe the UNCLIPPED/unscaled <section>, then add `.in` to the inner `.reveal`.
   // Never observe an element that hides itself (clip-path / scale 0) — it reports ratio 0 and never reveals.
   useEffect(() => {
     if (!('IntersectionObserver' in window)) { document.querySelectorAll('.reveal').forEach((n) => n.classList.add('in')); return; }
@@ -147,7 +161,6 @@ function Shell() {
       <Header />
       <main id="main">{page}</main>
       <Footer />
-      <div id="cursor-lens" className="cursor-lens" aria-hidden="true" />
     </>
   );
 }

@@ -1,7 +1,8 @@
-// Tiny WebAudio synth: no audio files to load. Sounds only ever play on a user tap.
+// Tiny WebAudio synth: no audio files to load. Sounds only ever play on a user tap, and only after the
+// visitor turns them on (off by default since the Dec 2026 redesign).
 let ctx: AudioContext | null = null;
 const KEY = 'bh-sound';
-export const soundOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
+export const soundOn = () => { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } };
 export const setSound = (on: boolean) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* ignore */ } };
 function ac() {
   if (!ctx) {
