@@ -177,3 +177,19 @@ main{counter-reset:sec}
 .signin-btn{display:inline-flex;align-items:center;font-weight:600;font-size:.9rem;color:var(--text);white-space:nowrap}.signin-btn:hover{border-color:var(--amber);color:var(--amber)}
 .me-btn{display:inline-flex;align-items:center;justify-content:center;padding:0;width:38px}.me-dot{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--amber);color:var(--on-amber);font-weight:700;font-size:.9rem}
 .login{text-align:center}.login .form{text-align:left}.login .gsi{display:flex;justify-content:center;min-height:44px}.login .optional{text-align:left;margin-top:28px}
+
+/* ===== Polish pass (Dec 2026): phone header in one row, footer settings, small fixes ===== */
+.prefs{display:inline-flex;gap:6px}
+.lg-short{display:none}
+.ftr-prefs{display:flex;align-items:center;gap:10px}
+@media(max-width:560px){
+ .hide-sm{display:none}
+ .lg-full{display:none}.lg-short{display:inline}
+ .lang-toggle button{padding:8px 11px}
+ .hdr-in{gap:8px}.logo{font-size:1rem}.signin-btn{padding:0 12px}
+ /* nav scrolls sideways on small phones: fade the edge so it reads as "more this way" */
+ .nav{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-right:24px}
+}
+.nav a[aria-current=page]{color:var(--text);background:var(--panel2)}
+.nb-note{font-size:.95rem;color:#3d3a33;background:rgba(251,191,36,.18);border-radius:8px;padding:10px 12px}.nb-note a{color:#a05e00;text-decoration:underline}
+.pending-src{margin-top:28px;padding:14px 16px;border:1px dashed var(--line);border-radius:12px}

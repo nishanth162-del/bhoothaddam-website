@@ -147,6 +147,13 @@ test('downloads page: enrolled → every link; not enrolled → locked (free-pre
   const s = await setup(); t.after(s.close);
   await s.content.addResource({ lessonId: 'course:c1', title: 'Skills pack', r2Key: 'resources/course-c1/skills.zip', sizeBytes: 10 });
   await s.content.addResource({ lessonId: 'm1-l1', title: 'Preview notes', r2Key: 'resources/m1-l1/notes.pdf', sizeBytes: 10 });
+  // While both lessons are drafts, their files stay hidden even from enrolled students; the admin still sees them.
+  const draftView = (await s.call('stu', 'GET', '/courses/c1/downloads')).json;
+  const draftBy = Object.fromEntries(draftView.groups.map((g) => [g.scope, g.files[0]]));
+  assert.equal(draftBy['m1-l2'].locked, true, 'draft lesson files hidden'); assert.equal(draftBy['m1-l1'].locked, true);
+  assert.match(draftBy['course:c1'].url, /skills\.zip/, 'course-wide files are not tied to a draft');
+  assert.ok((await s.call('boss', 'GET', '/courses/c1/downloads')).json.groups.every((g) => g.files.every((f) => f.url)), 'admin sees drafts');
+  await s.content.setMedia('m1-l2', { status: 'live' }); await s.content.setMedia('m1-l1', { status: 'live' });
   const stu = (await s.call('stu', 'GET', '/courses/c1/downloads')).json;
   assert.equal(stu.enrolled, true);
   assert.equal(stu.groups[0].scope, 'course:c1', 'course files first');

@@ -1,6 +1,6 @@
 // Course delivery endpoints: progress, lesson resources, admin content control.
 import { currentUser } from '../accounts/handlers.js';
-import { decide } from '../accounts/lessons.js';
+import { decide, mediaFor } from '../accounts/lessons.js';
 
 const bad = (error, status = 400) => ({ status, json: { ok: false, error } });
 const isAdmin = (user, deps) => !!(user && deps.admins?.has(user.email));
@@ -116,7 +116,14 @@ export async function handleCourseDownloads({ token, courseId }, deps) {
     const enrolled = admin || (user ? await deps.store.hasEntitlement(user.id, courseId) : false);
     const scope = `course:${courseId}`;
     const rows = await deps.content.resourcesIn([scope, ...lessons.map(([id]) => id)]);
-    const canGet = (row) => enrolled || (row.lesson_id !== scope && deps.catalog.get(row.lesson_id)?.freePreview);
+    // A lesson whose video is still a draft, or has an unlock date ahead, keeps its files hidden too (same rule as the
+    // lesson page). Lessons with no video yet keep the plain rule: enrolled, or a free preview.
+    const hidden = new Set();
+    if (!admin) for (const id of new Set(rows.map((r) => r.lesson_id).filter((x) => x !== scope))) {
+      const m = await mediaFor(id, deps);
+      if (m && (m.status !== 'live' || (m.releaseAt && m.releaseAt > new Date()))) hidden.add(id);
+    }
+    const canGet = (row) => !hidden.has(row.lesson_id) && (enrolled || (row.lesson_id !== scope && deps.catalog.get(row.lesson_id)?.freePreview));
     const item = (r) => ({ id: r.id, title: r.title, size: r.size_bytes, ...(canGet(r) && deps.r2?.ready ? { url: deps.r2.presign(r.r2_key) } : { locked: true }) });
     const groups = [];
     const courseFiles = rows.filter((r) => r.lesson_id === scope);

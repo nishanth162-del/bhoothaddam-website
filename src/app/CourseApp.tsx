@@ -321,7 +321,7 @@ function Profile() {
 }
 
 /** Only same-site paths are allowed as ?next= targets (no "//evil.com"). */
-const safeNext = () => { const n = new URLSearchParams(location.search).get('next') || ''; return /^\/(?!\/)/.test(n) ? n : '/account'; };
+const safeNext = () => { const n = new URLSearchParams(location.search).get('next') || ''; return /^\/(?![/\\])/.test(n) ? n : '/account'; };
 
 /** Mock (preview) sign-in: one fake step. Only used while accounts are off. */
 function SignInMock() {
@@ -443,7 +443,7 @@ function Admin() {
   };
   const csv = () => {
     const rows = [['created_at', 'name', 'whatsapp', 'product'], ...signups.map((s) => [s.created_at, s.name, s.whatsapp, s.product])];
-    const blob = new Blob([rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' });
+    const blob = new Blob([rows.map((r) => r.map((v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }).join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `waitlist-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
   };
   if (loading || !user) return <Page><p className="muted">Checking…</p></Page>;

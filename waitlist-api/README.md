@@ -16,7 +16,7 @@ If the API is unreachable or errors, the site falls back to opening the visitor'
 ## Viewing signups
 Signups live in Supabase, not a Sheet. Open the Supabase dashboard → Table Editor → `waitlist_signups` to see them. To export: Table Editor → Export as CSV. No Google Sheets API, no service account, no extra setup.
 
-Ash can also read them through the API (no dashboard needed): `GET /signups?token=<WAITLIST_TOKEN>` returns all signups, newest first. The token is the `WAITLIST_TOKEN` env var — keep it set; it now guards this read endpoint (the old `/pending` drain is gone).
+Ash can also read them through the API (no dashboard needed): `curl -H "Authorization: Bearer <WAITLIST_TOKEN>" https://api.bhoothaddam.in/signups` returns all signups, newest first. (`?token=` still works, but a token in a URL lands in logs and browser history, so prefer the header. Wrong tokens are rate limited.) The token is the `WAITLIST_TOKEN` env var — keep it set; it now guards this read endpoint (the old `/pending` drain is gone).
 
 ## Files
 | File | What |

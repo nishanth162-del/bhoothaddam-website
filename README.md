@@ -56,7 +56,7 @@ Add a video = add one object:
 3. **B01 YouTube views:** not on file, so none are printed. Verify before adding.
 4. **Existing repo:** this zip is the full project. Merge with your repo rather than overwriting blindly:
    keep your own `public/favicon.svg` if it differs from the one here, and bring over any Astryx imports you still want.
-5. `public/og.png` is a simple generated share image (English only). Replace with a designed 1200×630 one.
+5. `public/og.png` is the 1200×630 share image (English only) used for WhatsApp/Instagram link previews of every page without its own video thumbnail. Replace it with a designed one any time; keep the same size and name.
 
 ## Notes
 - Hero: Three.js lens (lazy-loaded, pauses off-screen, honours reduced-motion). UI sounds are synthesised in `src/sound.ts` (no audio files): pop on taps, boing on theme flip, ding / slide-whistle in the brief checker on Services. Header sound toggle is remembered.

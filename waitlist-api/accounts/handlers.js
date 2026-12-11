@@ -61,15 +61,18 @@ export async function handleEmailVerify({ body, ip, userAgent }, deps) {
   const email = normEmail(body?.email);
   const code = typeof body?.code === 'string' ? body.code.replace(/\s/g, '') : '';
   if (!validEmail(email) || !/^\d{6}$/.test(code)) return bad('Enter the 6-digit code from the email.');
-  if (!limiters.ip.hit(`verify:${ip}`)) return bad('Too many tries. Please wait a bit and try again.', 429);
+  if (!limiters.ip.hit(`verify:${ip}`) || (limiters.verify && !limiters.verify.hit(`verify:${email}`))) return bad('Too many tries. Please wait a bit and try again.', 429);
   const name = cleanName(body?.name).slice(0, 100) || null;
 
   try {
     const row = await store.getActiveCode(email);
     if (!row || row.attempts >= MAX_CODE_ATTEMPTS) return bad('That code has expired. Ask for a new one.', 401);
+    // Reserve the try BEFORE comparing (one atomic UPDATE … WHERE attempts < max), so many guesses sent at the same
+    // moment can't all read attempts=0 and each get a free try.
+    const slot = await store.bumpAttempt(row.id, MAX_CODE_ATTEMPTS);
+    if (!slot) return bad('Too many wrong tries. Ask for a new code.', 401);
     if (!sameHex(hashCode(code, row.salt), row.code_hash)) {
-      const r = await store.bumpAttempt(row.id);
-      return bad(r && r.attempts >= MAX_CODE_ATTEMPTS ? 'Too many wrong tries. Ask for a new code.' : 'That code is not right. Check the email and try again.', 401);
+      return bad(slot.attempts >= MAX_CODE_ATTEMPTS ? 'Too many wrong tries. Ask for a new code.' : 'That code is not right. Check the email and try again.', 401);
     }
     if (!(await store.useCode(row.id))) return bad('That code was already used. Ask for a new one.', 401);
     const user = await store.upsertUserByEmail({ email, name });
@@ -122,12 +125,14 @@ export async function handleMe({ token }, deps) {
 }
 
 /** Update name and/or WhatsApp. Adding the WhatsApp number links any earlier waitlist signup to the account. */
-export async function handleUpdateMe({ token, body }, deps) {
+export async function handleUpdateMe({ token, body, ip }, deps) {
   const name = body?.name === undefined ? undefined : cleanName(body.name);
   const whatsapp = body?.whatsapp === undefined ? undefined : normWhatsapp(body.whatsapp);
   if (name !== undefined && (name.length < 2 || name.length > 100)) return bad('Name must be 2–100 characters.');
   if (whatsapp !== undefined && !/^\+?\d{10,15}$/.test(whatsapp)) return bad('Enter a valid WhatsApp number.');
   if (name === undefined && whatsapp === undefined) return bad('Nothing to update.');
+  // Each WhatsApp change reveals (via enrollment state) whether that number joined the waitlist, so cap how often.
+  if (deps.limiters?.profile && !deps.limiters.profile.hit(`me:${ip}`)) return bad('Too many changes. Please wait a bit and try again.', 429);
   try {
     const user = await currentUser(token, deps);
     if (!user) return bad('signed out', 401);

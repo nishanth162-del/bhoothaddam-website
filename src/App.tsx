@@ -15,36 +15,55 @@ function AccountButton() {
     : <Link to="/login" className="chip-btn signin-btn" {...warm}>{t('సైన్ ఇన్', 'Sign in')}</Link>;
 }
 
-function Header() {
-  const { lang, setLang, t } = useLang();
+/** Sound + theme switches. Shown in the header on wider screens and always in the footer, so a phone header
+ *  stays one clean row. Both copies stay in sync through the 'bh-prefs' event. */
+function Prefs({ className = '' }: { className?: string }) {
+  const { t } = useLang();
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'dark');
   const [snd, setSnd] = useState(soundOn());
+  useEffect(() => {
+    const f = () => { setTheme(document.documentElement.dataset.theme || 'dark'); setSnd(soundOn()); };
+    addEventListener('bh-prefs', f); return () => removeEventListener('bh-prefs', f);
+  }, []);
   const flip = () => {
     const n = theme === 'dark' ? 'light' : 'dark';
-    setTheme(n); document.documentElement.dataset.theme = n;
+    document.documentElement.dataset.theme = n;
     try { localStorage.setItem('bh-theme', n); } catch { /* ignore */ }
-    boing();
+    dispatchEvent(new Event('bh-prefs')); boing();
   };
-  const toggleSound = () => { const n = !snd; setSnd(n); setSound(n); if (n) pop(); };
+  const toggleSound = () => { const n = !snd; setSound(n); dispatchEvent(new Event('bh-prefs')); if (n) pop(); };
+  return (
+    <span className={`prefs ${className}`}>
+      <button className="chip-btn" onClick={toggleSound} aria-pressed={snd} aria-label={t('శబ్దాలు', 'Sounds')} title={t('శబ్దాలు', 'Sounds')} data-nosound>{snd ? '🔊' : '🔇'}</button>
+      <button className="chip-btn" onClick={flip} aria-label={theme === 'dark' ? t('లైట్ థీమ్', 'Switch to light theme') : t('డార్క్ థీమ్', 'Switch to dark theme')} title={t('థీమ్', 'Theme')} data-nosound>{theme === 'dark' ? '☾' : '☀'}</button>
+    </span>
+  );
+}
+
+function Header() {
+  const { lang, setLang, t } = useLang();
+  const path = usePath();
+  // Highlight where the visitor is. A video page counts as Videos; course pages count as Courses.
+  const section = path.startsWith('/v/') ? '/videos' : /^\/(course|lesson|checkout|downloads)(\/|$)/.test(path) ? '/courses' : path;
+  const cur = (p: string) => (section === p ? ('page' as const) : undefined);
   return (
     <header className="hdr">
       <div className="wrap hdr-in">
         <Link to="/" className="logo" aria-label="Bhoothaddam"><Lens size={30} /><b>{t('భూతద్దం', 'Bhoothaddam')}</b></Link>
         <nav className="nav" aria-label="Main">
-          <Link to="/videos">{t('వీడియోలు', 'Videos')}</Link>
-          <Link to="/services">{t('సేవలు', 'Services')}</Link>
-          <Link to="/courses" onPointerEnter={() => void loadCourses()} onFocus={() => void loadCourses()}>{t('కోర్సులు', 'Courses')}</Link>
-          <Link to="/about">{t('మా గురించి', 'About')}</Link>
-          <Link to="/suggest">{t('టాపిక్ చెప్పండి', 'Suggest')}</Link>
+          <Link to="/videos" aria-current={cur('/videos')}>{t('వీడియోలు', 'Videos')}</Link>
+          <Link to="/services" aria-current={cur('/services')}>{t('సేవలు', 'Services')}</Link>
+          <Link to="/courses" aria-current={cur('/courses')} onPointerEnter={() => void loadCourses()} onFocus={() => void loadCourses()}>{t('కోర్సులు', 'Courses')}</Link>
+          <Link to="/about" aria-current={cur('/about')}>{t('మా గురించి', 'About')}</Link>
+          <Link to="/suggest" aria-current={cur('/suggest')}>{t('టాపిక్ చెప్పండి', 'Suggest')}</Link>
         </nav>
         <div className="tools">
           <AccountButton />
           <div className="lang-toggle" role="group" aria-label="Language">
             <button aria-pressed={lang === 'en'} onClick={() => setLang('en')} data-nosound>EN</button>
-            <button aria-pressed={lang === 'te'} onClick={() => setLang('te')} data-nosound>తెలుగు</button>
+            <button aria-pressed={lang === 'te'} onClick={() => setLang('te')} data-nosound lang="te" aria-label="తెలుగు"><span className="lg-full">తెలుగు</span><span className="lg-short" aria-hidden="true">తె</span></button>
           </div>
-          <button className="chip-btn" onClick={toggleSound} aria-pressed={snd} aria-label={t('శబ్దాలు', 'Sounds')} data-nosound>{snd ? '🔊' : '🔇'}</button>
-          <button className="chip-btn" onClick={flip} aria-label={t('థీమ్ మార్చండి', 'Toggle theme')} data-nosound>{theme === 'dark' ? '☾' : '☀'}</button>
+          <Prefs className="hide-sm" />
         </div>
       </div>
     </header>
@@ -64,6 +83,7 @@ function Footer() {
           <Handles />
           <a href={`mailto:${site.email}`}>{site.email}</a>
         </div>
+        <div className="ftr-prefs"><span className="muted small">{t('సెట్టింగ్స్', 'Settings')}</span><Prefs /></div>
       </div>
       <p className="wrap muted copy">© 2026 Bhoothaddam · {t('ప్రతి వారం కొత్త వీడియోలు', 'New videos every week')}</p>
     </footer>

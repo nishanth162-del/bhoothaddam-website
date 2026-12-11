@@ -194,10 +194,10 @@ export function Home() {
       {longForm && <Section title={t('పెద్ద కథ', 'The long one')}>
         <div className="longcard lensy">
           <div>
-            <small className="tag">{t('తర్వాతి లాంగ్-ఫార్మ్ · త్వరలో', 'Next long-form · coming soon')}</small>
+            <small className="tag">{longForm.status === 'coming' ? t('తర్వాతి లాంగ్-ఫార్మ్ · త్వరలో', 'Next long-form · coming soon') : t('లాంగ్-ఫార్మ్', 'Long-form')}</small>
             <h3 className="big">{l(longForm.title)}</h3>
             <p className="muted">{l(longForm.summary)}</p>
-            <ul className="journey"><li>{t('లారీలు', 'Lorries')}</li><li>{t('పాత్రలు', 'Vessels')}</li><li>{t('హాల్', 'Hall')}</li><li>{t('సేవ', 'Seva')}</li></ul>
+            {longForm.slug.startsWith('tirumala-kitchen') && <ul className="journey"><li>{t('లారీలు', 'Lorries')}</li><li>{t('పాత్రలు', 'Vessels')}</li><li>{t('హాల్', 'Hall')}</li><li>{t('సేవ', 'Seva')}</li></ul>}
             <div className="row"><a className="btn primary" {...YT}>{t('YouTubeలో సబ్‌స్క్రైబ్', 'Subscribe on YouTube')}</a><Link to={`/v/${longForm.slug}`} className="btn ghost">{t('మరింత', 'More')}</Link></div>
           </div>
         </div>
@@ -268,22 +268,24 @@ export function VideoPage({ slug }: { slug: string }) {
         <div>
           <small className="tag">{l(catLabel(v.category))} · {v.format === 'long' ? t('లాంగ్-ఫార్మ్', 'Long-form') : t('షార్ట్', 'Short')}</small>
           <h1 className="h1s">{l(v.title)}</h1>
-          <p className="muted alt">{v.title[other]}</p>
+          {v.title[other] !== v.title[lang] && <p className="muted alt">{v.title[other]}</p>}
           <p>{l(v.summary)}</p><p className="muted">{v.summary[other]}</p>
           {v.note && <p className="muted small">{l(v.note)}</p>}
           <Share v={v} />
         </div>
       </div>
 
-      <h2>{t('ఈ వీడియోలోని సంఖ్యలు', 'Numbers in this video')}</h2>
-      {v.facts.length
-        ? <div className="facts">{v.facts.map((f, i) => <div className="fact lensy" key={i}><em className="hand ann">{notes[i % 4]}</em><b>{f.value}<i>{f.unit}</i></b><span>{l(f.label)}</span></div>)}</div>
-        : <p className="muted">{t('సంఖ్యలు, సోర్సులు త్వరలో జోడిస్తాం.', 'Numbers and sources will be added soon.')}</p>}
-
-      <h2>{t('సోర్సులు', 'Sources')}</h2>
-      {v.sources.length
-        ? <ul className="sources">{v.sources.map((s, i) => <li key={i}>{s.url ? <a href={s.url} target="_blank" rel="noopener">{s.name}</a> : s.name}</li>)}</ul>
-        : <p className="muted">—</p>}
+      {v.facts.length > 0 && <>
+        <h2>{t('ఈ వీడియోలోని సంఖ్యలు', 'Numbers in this video')}</h2>
+        <div className="facts">{v.facts.map((f, i) => <div className="fact lensy" key={i}><em className="hand ann">{notes[i % 4]}</em><b>{f.value}<i>{f.unit}</i></b><span>{l(f.label)}</span></div>)}</div>
+      </>}
+      {v.sources.length > 0 && <>
+        <h2>{t('సోర్సులు', 'Sources')}</h2>
+        <ul className="sources">{v.sources.map((s, i) => <li key={i}>{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}</li>)}</ul>
+      </>}
+      {!v.facts.length && !v.sources.length && v.status === 'published' && (
+        <p className="muted pending-src">{t('ఈ వీడియోలోని సంఖ్యలు, వాటి సోర్సులు ఇక్కడ త్వరలో జోడిస్తాం.', 'The numbers from this video, with their sources, will be listed here soon.')}</p>
+      )}
 
       <h2>{t('ఇవి కూడా చూడండి', 'Related videos')}</h2>
       <div className="collage rel">{related.map((r) => <VideoCard key={r.id} v={r} />)}</div>
@@ -295,7 +297,7 @@ export function VideoPage({ slug }: { slug: string }) {
 /* ---------- Suggest ---------- */
 export function Suggest() {
   const { t } = useLang();
-  const [state, setState] = useState<'idle' | 'sending' | 'done' | 'err'>('idle');
+  const [state, setState] = useState<'idle' | 'sending' | 'done' | 'err' | 'mailed'>('idle');
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -303,6 +305,7 @@ export function Suggest() {
     if (site.formEndpoint.includes('YOUR_FORM_ID')) { // not configured yet: fall back to the visitor's email app
       const body = `Topic: ${fd.get('topic')}\nQuestion: ${fd.get('question') || '-'}\nName: ${fd.get('name') || '-'}`;
       location.href = `mailto:${site.email}?subject=${encodeURIComponent('Topic suggestion: ' + fd.get('topic'))}&body=${encodeURIComponent(body)}`;
+      setState('mailed'); // phones without an email app open nothing, so say what happened and offer Instagram too
       return;
     }
     setState('sending');
@@ -324,6 +327,7 @@ export function Suggest() {
             <label><span className="hand">{t('మీ పేరు (ఐచ్ఛికం)', 'your name (optional)')}</span><input className="nb-field" name="name" maxLength={60} /></label>
             <input type="text" name="_gotcha" tabIndex={-1} autoComplete="off" className="hp" aria-hidden="true" />
             <button className="lens-btn" disabled={state === 'sending'} aria-label={t('పంపండి', 'Send')}><span className="hand">{state === 'sending' ? '…' : t('పంపు', 'send')}</span></button>
+            {state === 'mailed' && <p className="nb-note" role="status">{t('మీ ఇమెయిల్ యాప్‌లో మెసేజ్ సిద్ధంగా ఉంది — అక్కడ “పంపు” నొక్కండి. యాప్ తెరుచుకోకపోతే, ', 'Your email app should open with the message ready — tap send there. If nothing opened, ')}<a href={site.instagram} target="_blank" rel="noopener">{t('Instagramలో DM చేయండి', 'DM me on Instagram')}</a>.</p>}
             {state === 'err' && <p className="err">{t('పంపడం కుదరలేదు. మళ్లీ ప్రయత్నించండి లేదా ఇమెయిల్ చేయండి.', 'Could not send. Please try again or email us.')}</p>}
           </form>
         )}
