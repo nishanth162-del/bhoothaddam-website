@@ -34,25 +34,36 @@ export function LangProvider({ children }: { children: ReactNode }) {
 
 // Minimal History-API router (no dependency). Prerendered HTML files make deep links work on Render.
 const norm = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p) || '/';
+// PREVIEW builds (VITE_MEMORY_ROUTER=1) keep the path in memory, so the site can run inside a sandboxed preview frame.
+const MEM = import.meta.env.VITE_MEMORY_ROUTER === '1';
+let memPath = '/';
+const here = () => (MEM ? memPath : norm(location.pathname));
 export function usePath() {
-  const [p, setP] = useState(() => norm(location.pathname));
+  const [p, setP] = useState(here);
   useEffect(() => {
-    const f = () => setP(norm(location.pathname));
+    const f = () => setP(here());
     addEventListener('popstate', f); addEventListener('bh-nav', f);
     return () => { removeEventListener('popstate', f); removeEventListener('bh-nav', f); };
   }, []);
   return p;
 }
-export const go = (to: string) => { history.pushState({}, '', to); dispatchEvent(new Event('bh-nav')); scrollTo(0, 0); };
+/** Go to a page. A "#part" at the end scrolls to that part once the page has drawn (e.g. /services#sponsor). */
+export const go = (to: string) => {
+  const [path, part] = to.split('#');
+  if (MEM) memPath = norm(path.split('?')[0]); else history.pushState({}, '', to);
+  dispatchEvent(new Event('bh-nav'));
+  scrollTo(0, 0);
+  if (part) setTimeout(() => document.getElementById(part)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+};
 export function Link({ to, children, ...rest }: { to: string; children: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) {
   return <a href={to} {...rest} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); go(to); }}>{children}</a>;
 }
 
 export const Lens = ({ size = 28 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-    <circle cx="27" cy="27" r="14" fill="#7c3aed" fillOpacity=".25" stroke="#fbbf24" strokeWidth="5" />
-    <path d="M38 38L52 52" stroke="#fbbf24" strokeWidth="6" strokeLinecap="round" />
-    <circle cx="27" cy="27" r="3.2" fill="#34d399" />
+    <circle cx="27" cy="27" r="14" fill="#f5b301" fillOpacity=".14" stroke="#f5b301" strokeWidth="5" />
+    <path d="M38 38L52 52" stroke="#f5b301" strokeWidth="6.5" strokeLinecap="round" />
+    <circle cx="27" cy="27" r="3.4" fill="#2dd4bf" />
   </svg>
 );
 
