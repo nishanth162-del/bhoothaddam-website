@@ -12,9 +12,11 @@ export function createMemoryStore({ waitlist = {}, lessonKeys = {} } = {}) {
       codes.push({ id: id(), email, code_hash: codeHash, salt, expires_at: +expiresAt, attempts: 0, used_at: null, created_at: now() + codes.length });
     },
     async getActiveCode(email) {
-      return codes.filter((c) => c.email === email && !c.used_at && c.expires_at > now()).sort((a, b) => b.created_at - a.created_at)[0] ?? null;
+      await new Promise((r) => setTimeout(r, 5)); // like a real database round trip, so parallel requests really overlap
+      const c = codes.filter((x) => x.email === email && !x.used_at && x.expires_at > now()).sort((a, b) => b.created_at - a.created_at)[0];
+      return c ? { ...c } : null; // a snapshot, like a database row (not a live object)
     },
-    async bumpAttempt(cid) { const c = codes.find((x) => x.id === cid); c.attempts++; return { attempts: c.attempts }; },
+    async bumpAttempt(cid, max = 5) { await new Promise((r) => setTimeout(r, 5)); const c = codes.find((x) => x.id === cid); if (!c || c.attempts >= max || c.used_at) return null; c.attempts++; return { attempts: c.attempts }; },
     async useCode(cid) { const c = codes.find((x) => x.id === cid); if (c.used_at) return false; c.used_at = now(); return true; },
     async upsertUserByEmail({ email, name }) {
       let u = users.find((x) => x.email === email);

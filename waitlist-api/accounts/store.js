@@ -20,7 +20,7 @@ export function createStore(pool) {
     getActiveCode: (email) => one(
       `select id, code_hash, salt, attempts from login_codes
        where email = $1 and used_at is null and expires_at > now() order by created_at desc limit 1`, [email]),
-    bumpAttempt: (id) => one(`update login_codes set attempts = attempts + 1 where id = $1 returning attempts`, [id]),
+    bumpAttempt: (id, max = 5) => one(`update login_codes set attempts = attempts + 1 where id = $1 and attempts < $2 and used_at is null returning attempts`, [id, max]),
     /** Marks the code used. Returns false if another request used it first (so a code works exactly once). */
     async useCode(id) { return !!(await one(`update login_codes set used_at = now() where id = $1 and used_at is null returning id`, [id])); },
 

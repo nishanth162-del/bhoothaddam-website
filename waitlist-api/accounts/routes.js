@@ -31,7 +31,7 @@ export function readCookie(header, name) {
  * (same registrable domain), so Lax cookies ARE sent on the site's fetch() calls; "None" was only needed while
  * the API lived on onrender.com.
  */
-export function sessionCookie(session, sameSite = process.env.COOKIE_SAMESITE || 'None') {
+export function sessionCookie(session, sameSite = process.env.COOKIE_SAMESITE || 'Lax') {
   const base = `${COOKIE}=${session.clear ? '' : encodeURIComponent(session.token)}; Path=/; HttpOnly; Secure; SameSite=${sameSite}`;
   return session.clear ? `${base}; Max-Age=0` : `${base}; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`;
 }
@@ -46,6 +46,8 @@ export function createDeps({ pool, log }) {
     limiters: {
       ip: createRateLimiter({ max: 20, windowMs: 15 * 60 * 1000 }),       // per IP: sign-in, orders, restore
       email: createRateLimiter({ max: 5, windowMs: 60 * 60 * 1000 }),     // per email: login codes
+      verify: createRateLimiter({ max: 30, windowMs: 60 * 60 * 1000 }),   // per email: code guesses, whatever the IP
+      profile: createRateLimiter({ max: 20, windowMs: 60 * 60 * 1000 }),  // per IP: profile edits (WhatsApp lookups)
       restore: createRateLimiter({ max: 5, windowMs: 60 * 60 * 1000 }),   // per payment reference
       webhook: createRateLimiter({ max: 600, windowMs: 60 * 1000 }),      // generous: Razorpay retries
       progress: createRateLimiter({ max: 400, windowMs: 15 * 60 * 1000 }), // player saves every ~15 s

@@ -18,6 +18,16 @@ export default function LensStage() {
   const [p, setP] = useState({ x: 0.5, y: 0.58 });
   const [drag, setDrag] = useState(false); const [hint, setHint] = useState(true); const [hit, setHit] = useState('');
   const last = useRef('');
+  // The 3D "inside view" is a ~120 KB (gzip) download. Load it once the page has settled, not during first paint,
+  // and skip it on Data Saver / 2G, where the hand-drawn inside view alone is plenty.
+  const [want3d, setWant3d] = useState(false);
+  useEffect(() => {
+    const c = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (c?.saveData || /(^|-)2g$/.test(c?.effectiveType || '')) return;
+    const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) { const id = w.requestIdleCallback(() => setWant3d(true), { timeout: 2500 }); return () => w.cancelIdleCallback?.(id); }
+    const id = setTimeout(() => setWant3d(true), 1200); return () => clearTimeout(id);
+  }, []);
   const move = (cx: number, cy: number) => {
     const b = box.current!.getBoundingClientRect(); const c = (v: number) => Math.min(0.95, Math.max(0.05, v));
     setP({ x: c((cx - b.left) / b.width), y: c((cy - b.top) / b.height) }); setHint(false); setHit(''); last.current = '';
@@ -43,7 +53,7 @@ export default function LensStage() {
         <g className="hand" fill="#fbbf24" fontSize="4.6"><text x="12" y="62">{t('ఒక ఫోన్ ట్యాప్', 'a phone tap')}</text><text x="62" y="49">{t('ఒక నీటి ట్యాప్', 'a water tap')}</text><text x="40" y="97">{t('ఒక భోజనం', 'one plate of food')}</text></g>
       </svg>
       <div className="layer inside" style={{ clipPath: `circle(${R * 100}% at ${p.x * 100}% ${p.y * 100}%)` }} aria-hidden="true">
-        <Suspense fallback={null}><Inside3D /></Suspense>
+        {want3d && <Suspense fallback={null}><Inside3D /></Suspense>}
         <svg className="layer" viewBox="0 0 100 100"><g fill="none" strokeWidth=".7" strokeLinecap="round" strokeLinejoin="round">
           <g stroke="#34d399"><rect x="17" y="28" width="16" height="16" rx="1.5" /><path d="M20 32h10M20 36h10M20 40h10M22 30v12M26 30v12M30 30v12M17 31h-3M17 36h-3M17 41h-3M33 31h3M33 36h3M33 41h3" /></g>
           <path className="flow" stroke="#a78bfa" d="M60 22H78V36H66V48H86" /><g stroke="#34d399"><circle cx="78" cy="22" r="1.6" /><circle cx="78" cy="36" r="1.6" /><circle cx="66" cy="48" r="1.6" /></g>

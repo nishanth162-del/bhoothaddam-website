@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { accountsRouter, readCookie, COOKIE } from '../accounts/routes.js';
+import { handleEmailVerify } from '../accounts/handlers.js';
 import { createRateLimiter } from '../lib.js';
 import { createMemoryStore } from './memory-store.js';
 
@@ -43,7 +44,7 @@ test('email sign-in: code → session cookie → /me → sign out', async (t) =>
 
   const v = await s.call('POST', '/auth/email/verify', { email: 'asha@example.com', code: s.sent[0].code, name: 'Asha' });
   assert.equal(v.status, 200); assert.equal(v.json.user.email, 'asha@example.com'); assert.equal(v.json.user.name, 'Asha');
-  assert.match(v.setCookie, /HttpOnly/); assert.match(v.setCookie, /Secure/); assert.match(v.setCookie, /SameSite=None/);
+  assert.match(v.setCookie, /HttpOnly/); assert.match(v.setCookie, /Secure/); assert.match(v.setCookie, /SameSite=Lax/);
   assert.ok(!JSON.stringify(s.store._sessions).includes(s.getCookie().split('=')[1]), 'raw session token is never stored');
 
   const me = await s.call('GET', '/me'); assert.equal(me.status, 200); assert.equal(me.json.user.name, 'Asha');
@@ -65,6 +66,19 @@ test('a code works once; wrong codes burn after 5 tries; a new code replaces the
   await s.call('POST', '/auth/email/start', { email: 'a@b.co' }); const c4 = s.sent[3].code;
   if (c3 !== c4) assert.equal((await s.call('POST', '/auth/email/verify', { email: 'a@b.co', code: c3 })).status, 401, 'older code stops working');
   assert.equal((await s.call('POST', '/auth/email/verify', { email: 'a@b.co', code: c4 })).status, 200);
+});
+
+test('wrong-code guesses sent all at once still get only 5 tries in total', async (t) => {
+  const s = await setup(); t.after(s.close);
+  await s.call('POST', '/auth/email/start', { email: 'race@b.co' }); const code = s.sent[0].code;
+  const wrong = code === '000000' ? '111111' : '000000';
+  // Straight to the handler (not over HTTP) so the 20 guesses truly overlap, as they would against a real database.
+  const deps = { store: s.store, log: silent, limiters: { ip: createRateLimiter({ max: 1000 }), email: createRateLimiter({ max: 1000 }) } };
+  const res = await Promise.all(Array.from({ length: 20 }, () => handleEmailVerify({ body: { email: 'race@b.co', code: wrong }, ip: '1.2.3.4' }, deps)));
+  assert.ok(res.every((r) => r.status === 401));
+  const checked = res.filter((r) => /not right/.test(r.json.error)).length;
+  assert.ok(checked <= 4, `at most 4 "not right" answers before the code burns (got ${checked})`);
+  assert.equal((await s.call('POST', '/auth/email/verify', { email: 'race@b.co', code })).status, 401, 'the code is burned');
 });
 
 test('input checks and rate limits', async (t) => {
